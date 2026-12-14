@@ -610,10 +610,10 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
 
         let CONFIG = {
             colors: { bg: 0x000000, champagneGold: 0xffd966, deepGreen: 0x03180a, accentRed: 0x990000 },
-            particles: { count: 1500, dustCount: 2500, treeHeight: 24, treeRadius: 8 },
-            snow: { count: 1500, range: 70, speed: 3.5, sizeBase: 0.12, sizeVar: 0.1 },
+            particles: { count: 1100, dustCount: 1100, treeHeight: 24, treeRadius: 8 },
+            snow: { count: 550, range: 70, speed: 3.5, sizeBase: 0.14, sizeVar: 0.1 },
             camera: { z: 50 },
-            interaction: { rotationSpeed: 1.4, grabRadius: 0.38 }
+            interaction: { rotationSpeed: 1.6, grabRadius: 0.38 }
         };
 
         // ============ 细节增强：主题 / 提示 / 截图 / 分享 ============
@@ -764,9 +764,10 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             if (!camera || !renderer) return;
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.2 : 1.35));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.0 : 1.05));
             renderer.setSize(window.innerWidth, window.innerHeight);
             if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+            if (LIGHTS.bloom) LIGHTS.bloom.resolution.set(Math.floor(window.innerWidth / 2), Math.floor(window.innerHeight / 2));
         }
         window.captureFrame = () => { capturePending = true; };
 
@@ -1046,7 +1047,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         window.stopRotate=()=> { manualRotateState={x:0,y:0}; };
         window.resetRotation=()=> { STATE.rotation={x:0,y:0}; if(STATE.mode!=='TREE')setMode('TREE'); };
 
-        function initThree() { const c=document.getElementById('canvas-container'); scene=new THREE.Scene(); scene.background=new THREE.Color(CONFIG.colors.bg); scene.fog=new THREE.FogExp2(CONFIG.colors.bg,0.01); camera=new THREE.PerspectiveCamera(42,window.innerWidth/window.innerHeight,0.1,1000); const __aspect=window.innerWidth/window.innerHeight; const __hVis=Math.max(30.6, 18.6/__aspect); const __camZ=__hVis/0.7678; const __camY=Math.max(-0.2, 13.2-0.33*__hVis); camera.position.set(0,__camY,__camZ); CONFIG.camera.z=__camZ; renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:"high-performance",preserveDrawingBuffer:false}); renderer.setSize(window.innerWidth,window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio,IS_MOBILE?1.2:1.35)); renderer.toneMapping=THREE.ReinhardToneMapping; renderer.toneMappingExposure=2.2; c.appendChild(renderer.domElement); mainGroup=new THREE.Group(); scene.add(mainGroup); }
+        function initThree() { const c=document.getElementById('canvas-container'); scene=new THREE.Scene(); scene.background=new THREE.Color(CONFIG.colors.bg); scene.fog=new THREE.FogExp2(CONFIG.colors.bg,0.01); camera=new THREE.PerspectiveCamera(42,window.innerWidth/window.innerHeight,0.1,1000); const __aspect=window.innerWidth/window.innerHeight; const __hVis=Math.max(30.6, 18.6/__aspect); const __camZ=__hVis/0.7678; const __camY=Math.max(-0.2, 13.2-0.33*__hVis); camera.position.set(0,__camY,__camZ); CONFIG.camera.z=__camZ; renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:"high-performance",preserveDrawingBuffer:false}); renderer.setSize(window.innerWidth,window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio,IS_MOBILE?1.0:1.05)); renderer.toneMapping=THREE.ReinhardToneMapping; renderer.toneMappingExposure=2.2; c.appendChild(renderer.domElement); mainGroup=new THREE.Group(); scene.add(mainGroup); }
         function setupEnvironment() { const p=new THREE.PMREMGenerator(renderer); scene.environment=p.fromScene(new RoomEnvironment(),0.04).texture; }
         function setupLights() {
             scene.add(new THREE.AmbientLight(0xffffff,0.6));
@@ -1055,7 +1056,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             const s2=new THREE.SpotLight(0x6688ff,600); s2.position.set(-30,20,-30); scene.add(s2); LIGHTS.cool=s2;
             const f=new THREE.DirectionalLight(0xffeebb,0.8); f.position.set(0,0,50); scene.add(f); LIGHTS.fill=f;
         }
-        function setupPostProcessing() { const r=new RenderPass(scene,camera); const b=new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),1.5,0.4,0.92); b.threshold=0.92; b.strength=IS_MOBILE?0.40:0.50; b.radius=IS_MOBILE?0.32:0.4; composer=new EffectComposer(renderer); composer.addPass(r); composer.addPass(b); }
+        function setupPostProcessing() { const r=new RenderPass(scene,camera); const b=new UnrealBloomPass(new THREE.Vector2(Math.floor(window.innerWidth/2),Math.floor(window.innerHeight/2)),1.5,0.4,0.92); b.threshold=0.92; b.strength=IS_MOBILE?0.38:0.48; b.radius=IS_MOBILE?0.32:0.4; LIGHTS.bloom=b; composer=new EffectComposer(renderer); composer.addPass(r); composer.addPass(b); }
         function createTextures() { const c=document.createElement('canvas'); c.width=128; c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffffff'; x.fillRect(0,0,128,128); x.fillStyle='#880000'; x.beginPath(); for(let i=-128;i<256;i+=32){x.moveTo(i,0);x.lineTo(i+32,128);x.lineTo(i+16,128);x.lineTo(i-16,0);} x.fill(); caneTexture=new THREE.CanvasTexture(c); caneTexture.wrapS=caneTexture.wrapT=THREE.RepeatWrapping; caneTexture.repeat.set(3,3); }
 
         window.updateSnowSettings=()=> { CONFIG.snow.sizeBase=parseFloat(document.getElementById('slider-snow-size').value); CONFIG.snow.count=parseInt(document.getElementById('slider-snow-count').value); createSnow(); };
@@ -1063,16 +1064,18 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         function createSnow() {
             if(snowInstancedMesh){scene.remove(snowInstancedMesh); snowInstancedMesh.geometry.dispose(); snowInstancedMesh.material.dispose(); snowInstancedMesh=null; snowData=[];}
             if(CONFIG.snow.count<=0)return;
-            // 参考视频：干净柔和的亮白小星点飘雪
-            const g=new THREE.SphereGeometry(CONFIG.snow.sizeBase*0.78,6,6);
+            // 参考视频：干净柔和的亮白小星点飘雪（纯坐标更新，零 matrix.decompose 开销）
+            const g=new THREE.SphereGeometry(CONFIG.snow.sizeBase*0.78,5,5);
             const m=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.86,toneMapped:false});
             snowInstancedMesh=new THREE.InstancedMesh(g,m,CONFIG.snow.count); snowInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
             for(let i=0;i<CONFIG.snow.count;i++){
-                snowDummy.position.set((Math.random()-0.5)*CONFIG.snow.range, Math.random()*CONFIG.snow.range, (Math.random()-0.5)*CONFIG.snow.range);
-                snowDummy.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);
-                const s=0.5+Math.random()*CONFIG.snow.sizeVar; snowDummy.scale.set(s,s,s); snowDummy.updateMatrix();
+                const x=(Math.random()-0.5)*CONFIG.snow.range, y=Math.random()*CONFIG.snow.range, z=(Math.random()-0.5)*CONFIG.snow.range;
+                const s=0.5+Math.random()*CONFIG.snow.sizeVar;
+                snowDummy.position.set(x,y,z);
+                snowDummy.rotation.set(0,0,0);
+                snowDummy.scale.setScalar(s); snowDummy.updateMatrix();
                 snowInstancedMesh.setMatrixAt(i,snowDummy.matrix);
-                snowData.push({vy:(Math.random()*0.5+0.8), rx:(Math.random()-0.5)*2, ry:(Math.random()-0.5)*2, rz:(Math.random()-0.5)*2});
+                snowData.push({x,y,z,s,vy:(Math.random()*0.5+0.8)});
             } scene.add(snowInstancedMesh);
         }
 
@@ -1453,7 +1456,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             }
         }
         renderWebcamPreview();
-        let lvt=-1,lastDetect=0;async function predictWebcam(){if(videoElement&&handLandmarker&&videoElement.readyState>=2&&videoElement.currentTime!==lvt){const now=performance.now();if(now-lastDetect>=(IS_MOBILE?75:45)){lastDetect=now;lvt=videoElement.currentTime;try{const r=handLandmarker.detectForVideo(videoElement,now);latestHandLandmarks=(r.landmarks&&r.landmarks.length>0)?r.landmarks[0]:null;processGestures(r);refreshHint();if(STATE.cameraVisible)document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}catch(e){console.warn(e);}}}requestAnimationFrame(predictWebcam);}
+        let lvt=-1,lastDetect=0;async function predictWebcam(){if(videoElement&&handLandmarker&&videoElement.readyState>=2&&videoElement.currentTime!==lvt){const now=performance.now();if(now-lastDetect>=(IS_MOBILE?90:60)){lastDetect=now;lvt=videoElement.currentTime;try{const r=handLandmarker.detectForVideo(videoElement,now);latestHandLandmarks=(r.landmarks&&r.landmarks.length>0)?r.landmarks[0]:null;processGestures(r);refreshHint();if(STATE.cameraVisible)document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}catch(e){console.warn(e);}}}requestAnimationFrame(predictWebcam);}
         // 隐私骨架模式：实时显示当前识别手势标签，且绝不渲染人脸/视频画面
         // 升级：相对位移 EMA 跟手旋转（挥手往哪就精准转往哪）+ FOCUS 模式左右挥手精准翻页切照片
         let latestGestureLabel = '';
@@ -1508,15 +1511,17 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                             swipeAccumX = 0;
                         }
                     } else {
-                        // 聚合圣诞树 & 散开星云模式：全支持挥手识别方向翻动（手往哪挥就往哪翻！）
-                        const dead = 0.0025;
-                        const gain = CONFIG.interaction.rotationSpeed * 3.8;
-                        if (Math.abs(dx) > dead) {
-                            handRotVel.y = handRotVel.y * 0.35 + (dx * gain * 22) * 0.65;
-                        }
-                        if (Math.abs(dy) > dead && STATE.mode === 'SCATTER') {
-                            handRotVel.x = handRotVel.x * 0.4 + (dy * gain * 14) * 0.6;
-                        }
+                        // 聚合圣诞树 & 散开星云模式：位置偏移 + 挥动速度双驱动！
+                        // 不管快速挥手还是把手停在左/右/上/下侧，都能稳稳识别方向并大角度翻转
+                        const deadPos = 0.22;
+                        const deadVel = 0.004;
+                        let targetVy = 0, targetVx = 0;
+                        if (Math.abs(sx) > deadPos) targetVy += Math.sign(sx) * (Math.abs(sx) - deadPos) * CONFIG.interaction.rotationSpeed * 2.2;
+                        if (Math.abs(sy) > deadPos) targetVx += Math.sign(sy) * (Math.abs(sy) - deadPos) * CONFIG.interaction.rotationSpeed * 1.4;
+                        if (Math.abs(dx) > deadVel) targetVy += dx * CONFIG.interaction.rotationSpeed * 58;
+                        if (Math.abs(dy) > deadVel) targetVx += dy * CONFIG.interaction.rotationSpeed * 38;
+                        handRotVel.y = handRotVel.y * 0.45 + targetVy * 0.55;
+                        handRotVel.x = handRotVel.x * 0.45 + targetVx * 0.55;
                         swipeAccumX = 0;
                     }
                 }
@@ -1685,35 +1690,40 @@ window.addEventListener('keydown', (e) => {
             requestAnimationFrame(animate); const dt=Math.min(clock.getDelta(),0.05); const et=clock.getElapsedTime();
             if(snowInstancedMesh&&STATE.mode==='TREE'){
                 snowInstancedMesh.visible=true;
-                for(let i=0;i<CONFIG.snow.count;i++){
-                    snowInstancedMesh.getMatrixAt(i,snowDummy.matrix);snowDummy.matrix.decompose(snowDummy.position,snowDummy.quaternion,snowDummy.scale);const d=snowData[i];
-                    snowDummy.position.y-=d.vy*CONFIG.snow.speed*dt;snowDummy.position.x+=Math.sin(et*0.5+i)*2.5*dt;snowDummy.position.z+=Math.cos(et*0.3+i)*1.5*dt;
-                    snowDummy.rotation.x+=d.rx*dt;snowDummy.rotation.y+=d.ry*dt;snowDummy.rotation.z+=d.rz*dt;
-                    if(snowDummy.position.y<-25){snowDummy.position.y=40;snowDummy.position.x=(Math.random()-0.5)*CONFIG.snow.range;snowDummy.position.z=(Math.random()-0.5)*CONFIG.snow.range;}
-                    snowDummy.updateMatrix();snowInstancedMesh.setMatrixAt(i,snowDummy.matrix);
+                for(let i=0;i<snowData.length;i++){
+                    const d=snowData[i];
+                    d.y-=d.vy*CONFIG.snow.speed*dt;
+                    d.x+=Math.sin(et*0.5+i)*2.0*dt;
+                    d.z+=Math.cos(et*0.3+i)*1.2*dt;
+                    if(d.y<-25){d.y=40;d.x=(Math.random()-0.5)*CONFIG.snow.range;d.z=(Math.random()-0.5)*CONFIG.snow.range;}
+                    snowDummy.position.set(d.x,d.y,d.z);
+                    snowDummy.scale.setScalar(d.s);
+                    snowDummy.updateMatrix();
+                    snowInstancedMesh.setMatrixAt(i,snowDummy.matrix);
                 } snowInstancedMesh.instanceMatrix.needsUpdate=true;
             } else if(snowInstancedMesh)snowInstancedMesh.visible=false;
 
-            // Updated Rotation Logic
-            // Updated Rotation Logic with Smooth Inertia Damping for Hand Flipping
+            // 全状态手势方向翻转（检测到手时跟随手部方向360°翻转；松手后平滑减速）
             if(manualRotateState.x!==0||manualRotateState.y!==0){
                 const s=CONFIG.interaction.rotationSpeed*2.0;
                 STATE.rotation.x+=manualRotateState.x*s*dt;
                 STATE.rotation.y+=manualRotateState.y*s*dt;
                 handRotVel.x=0; handRotVel.y=0;
             } else if(STATE.mode==='SCATTER'){
-                // 相对位移挥手惯性衰减：手停下自然缓缓刹住
                 STATE.rotation.y += (handRotVel.y + (STATE.hand.detected ? 0 : 0.14)) * dt;
-                STATE.rotation.x = Math.max(-0.85, Math.min(0.85, STATE.rotation.x + handRotVel.x * dt));
-                const decay = Math.pow(0.26, dt);
+                STATE.rotation.x = Math.max(-0.95, Math.min(0.95, STATE.rotation.x + handRotVel.x * dt));
+                const decay = Math.pow(0.22, dt);
                 handRotVel.x *= decay;
                 handRotVel.y *= decay;
             } else {
                 if(STATE.mode==='TREE'){
-                    // 圣诞树聚合态也支持挥手方向翻动 + 惯性滑行！
-                    STATE.rotation.y += (0.28 + handRotVel.y) * dt;
-                    STATE.rotation.x += (0 - STATE.rotation.x) * 2.0 * dt;
-                    const decay = Math.pow(0.28, dt);
+                    STATE.rotation.y += ((STATE.hand.detected ? 0 : 0.25) + handRotVel.y) * dt;
+                    if(STATE.hand.detected){
+                        STATE.rotation.x = Math.max(-0.85, Math.min(0.85, STATE.rotation.x + handRotVel.x * dt));
+                    } else {
+                        STATE.rotation.x += (0 - STATE.rotation.x) * 1.4 * dt;
+                    }
+                    const decay = Math.pow(0.24, dt);
                     handRotVel.y *= decay;
                     handRotVel.x *= decay;
                 } else {
