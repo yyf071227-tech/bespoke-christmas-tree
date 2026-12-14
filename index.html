@@ -721,14 +721,6 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             g.addColorStop(1.0, '#0d1b2a');
             cx.fillStyle = g;
             cx.fillRect(0, 0, 512, 512);
-            // 左右边缘羽化为纯黑，彻底消除矩形贴图边界
-            const fade = cx.createLinearGradient(0, 0, 512, 0);
-            fade.addColorStop(0.0, 'rgba(0,0,0,1)');
-            fade.addColorStop(0.18, 'rgba(0,0,0,0)');
-            fade.addColorStop(0.82, 'rgba(0,0,0,0)');
-            fade.addColorStop(1.0, 'rgba(0,0,0,1)');
-            cx.fillStyle = fade;
-            cx.fillRect(0, 0, 512, 256);
             const t = new THREE.CanvasTexture(cv);
             t.colorSpace = THREE.SRGBColorSpace;
             return t;
