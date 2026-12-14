@@ -1400,9 +1400,9 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             const cm=new THREE.MeshStandardMaterial({map:caneTexture,roughness:0.4});
 
             const pineTex = createPineBranchTexture();
-            // 交叉双片立体松枝几何体（X 形立体交叉，360° 任何角度看都饱满无纸片感！）
-            const p1 = new THREE.PlaneGeometry(2.35, 2.35);
-            const p2 = new THREE.PlaneGeometry(2.35, 2.35);
+            // 黄金平衡比例松枝（尺寸 1.42，隐约衬托在彩灯与礼盒之后，绝不遮盖璀璨星光）
+            const p1 = new THREE.PlaneGeometry(1.42, 1.42);
+            const p2 = new THREE.PlaneGeometry(1.42, 1.42);
             p2.rotateY(Math.PI / 2.2);
             const pos1 = p1.attributes.position.array, uv1 = p1.attributes.uv.array, idx1 = p1.index.array;
             const pos2 = p2.attributes.position.array, uv2 = p2.attributes.uv.array, idx2 = p2.index.array;
@@ -1419,12 +1419,12 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             p1.dispose(); p2.dispose();
 
             const pineMatDark = new THREE.MeshStandardMaterial({
-                map: pineTex, alphaTest: 0.18, side: THREE.DoubleSide,
-                roughness: 0.88, metalness: 0.04, color: 0x7cb892
+                map: pineTex, alphaTest: 0.20, side: THREE.DoubleSide,
+                roughness: 0.88, metalness: 0.04, color: 0x5c9674
             });
             const pineMatBright = new THREE.MeshStandardMaterial({
-                map: pineTex, alphaTest: 0.18, side: THREE.DoubleSide,
-                roughness: 0.78, metalness: 0.06, color: 0xd0f5df
+                map: pineTex, alphaTest: 0.20, side: THREE.DoubleSide,
+                roughness: 0.82, metalness: 0.06, color: 0x98cfa9
             });
 
             // 8 类 InstancedMesh：真实实体松针枝条（2层明暗） + 精致丝带礼盒 + 发光灯珠
@@ -1439,15 +1439,15 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 { geo: pinePlane, mat: pineMatBright, items: [] }  // 7: 翠绿带霜实体松枝
             ];
 
-            // 2600 组立体交叉真实松针枝条（消灭空旷感，厚实饱满！）
-            const branchCount = IS_MOBILE ? 1200 : 2600;
+            // 900 组精致松针枝条（0.82 倍内缩在树冠中层，既显真实枝叶纹理，又把表层星光礼盒完全衬托出来！）
+            const branchCount = IS_MOBILE ? 500 : 900;
             const th = CONFIG.particles.treeHeight, rMax = CONFIG.particles.treeRadius;
             for (let i = 0; i < branchCount; i++) {
                 const u = Math.random();
                 const t = 1 - Math.pow(1 - u, 0.82);
                 const y = t * (th - 0.8) - th / 2 + 0.2;
-                const layerWave = 0.86 + 0.20 * Math.sin(t * 26.0);
-                const rm = Math.max(0.35, rMax * (1.0 - t) * layerWave);
+                const layerWave = 0.84 + 0.18 * Math.sin(t * 26.0);
+                const rm = Math.max(0.3, rMax * 0.84 * (1.0 - t) * layerWave);
                 const a = Math.random() * Math.PI * 2;
                 const radial = 0.48 + Math.random() * 0.52;
                 const r = rm * radial;
@@ -1535,14 +1535,14 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 instancedMeshes.push(im);
                 instParticles.push({ im, items: sp.items });
             });
-            // 深森林绿实心树芯（聚合态挡住背景不再空旷，散开态自动隐去）
+            // 轻盈深墨绿半透树芯（保留纵深感但不死板厚重）
             if (!window.__treeCoreMesh) {
-                const coreGeo = new THREE.ConeGeometry(CONFIG.particles.treeRadius * 0.76, CONFIG.particles.treeHeight * 0.90, 18);
+                const coreGeo = new THREE.ConeGeometry(CONFIG.particles.treeRadius * 0.56, CONFIG.particles.treeHeight * 0.82, 18);
                 const coreMat = new THREE.MeshStandardMaterial({
-                    color: 0x062413, roughness: 0.96, metalness: 0.02, emissive: 0x021208, emissiveIntensity: 0.35
+                    color: 0x051f12, roughness: 0.96, metalness: 0.02, transparent: true, opacity: 0.72, emissive: 0x021208, emissiveIntensity: 0.28
                 });
                 window.__treeCoreMesh = new THREE.Mesh(coreGeo, coreMat);
-                window.__treeCoreMesh.position.set(0, -0.4, 0);
+                window.__treeCoreMesh.position.set(0, -0.5, 0);
                 mainGroup.add(window.__treeCoreMesh);
             }
             mainGroup.add(photoMeshGroup);
