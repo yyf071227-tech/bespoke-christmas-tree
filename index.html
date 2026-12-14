@@ -779,7 +779,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                         float yFade = smoothstep(0.0, 0.30, vUv.y) * smoothstep(1.0, 0.25, vUv.y);
                         float wave = noise(vec2(vUv.x * 5.5 + uTime * 0.08, vUv.y * 1.4 - uTime * 0.04));
                         float curtain = noise(vec2(vUv.x * 16.0 - uTime * 0.12, 0.5)) * 0.7 + 0.3;
-                        float intensity = xFade * yFade * wave * curtain * 1.15;
+                        float intensity = xFade * yFade * wave * curtain * 0.78;
                         vec3 colGreen = vec3(0.14, 0.92, 0.66);
                         vec3 colCyan  = vec3(0.16, 0.72, 0.98);
                         vec3 colViolet = vec3(0.45, 0.38, 0.95);
@@ -932,7 +932,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             geo.center();
             const st = new THREE.Mesh(
                 geo,
-                new THREE.MeshStandardMaterial({ color: 0xffe48a, emissive: 0xffc845, emissiveIntensity: 1.85, metalness: 0.5, roughness: 0.2 })
+                new THREE.MeshStandardMaterial({ color: 0xffe48a, emissive: 0xffc845, emissiveIntensity: 1.25, metalness: 0.55, roughness: 0.2 })
             );
             st.position.set(0, CONFIG.particles.treeHeight / 2 + 0.15, 0);
             mainGroup.add(st); LIGHTS.topper = st;
@@ -1409,24 +1409,25 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 { geo: cg, mat: cm, items: [] }           // 5: 拐杖糖
             ];
 
-            // 7500 颗高亮度璀璨星光粒子构筑饱满流光树冠（Points 仅 1 次 Draw Call，又亮又饱满！）
-            const leafCount = IS_MOBILE ? 3600 : 7500;
+            // 5800 颗按圆锥表面积均匀分布的星光粒子（彻底消灭树顶堆积过曝，通透高级！）
+            const leafCount = IS_MOBILE ? 2800 : 5800;
             const posArr = new Float32Array(leafCount * 3);
             const colArr = new Float32Array(leafCount * 3);
-            const cBrightWhite = new THREE.Color(0xfffcf0);
-            const cGold = new THREE.Color(0xffe184);
-            const cWarmGold = new THREE.Color(0xffbe55);
-            const cAuroraGreen = new THREE.Color(0x76e8b5);
+            const cChampagne = new THREE.Color(0xf6d580);
+            const cAmber = new THREE.Color(0xe3a64b);
+            const cSoftWhite = new THREE.Color(0xfff4d6);
+            const cAuroraMint = new THREE.Color(0x4ddba4);
             const tmpC = new THREE.Color();
             const th = CONFIG.particles.treeHeight, rMax = CONFIG.particles.treeRadius;
             for (let i = 0; i < leafCount; i++) {
+                // 按圆锥表面积比例取样：t = 1 - sqrt(1 - u)，确保树顶与树底视觉密度完全均匀，绝不在树尖扎堆过曝！
                 const u = Math.random();
-                const t = 1 - Math.pow(1 - u, 0.84);
+                const t = 1 - Math.sqrt(1 - u * 0.96);
                 const y = t * th - th / 2;
-                const layerWave = 0.86 + 0.18 * Math.sin(t * 28.0);
-                const rm = Math.max(0.28, rMax * (1.0 - t) * layerWave);
+                const layerWave = 0.88 + 0.16 * Math.sin(t * 26.0);
+                const rm = Math.max(0.24, rMax * (1.0 - t) * layerWave);
                 const a = Math.random() * Math.PI * 2;
-                const radial = Math.pow(Math.random(), 0.42);
+                const radial = Math.pow(Math.random(), 0.45);
                 const r = rm * radial;
                 const tx = Math.cos(a) * r, ty = y, tz = Math.sin(a) * r;
                 let rs = 10 + Math.random() * 16;
@@ -1435,21 +1436,25 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 posArr[i * 3] = tx; posArr[i * 3 + 1] = ty; posArr[i * 3 + 2] = tz;
                 foliageData.push({ tx, ty, tz, sx, sy, sz, x: tx, y: ty, z: tz });
                 const roll = Math.random();
-                if (roll < 0.34) tmpC.copy(cBrightWhite);
-                else if (roll < 0.72) tmpC.copy(cGold);
-                else if (roll < 0.88) tmpC.copy(cWarmGold);
-                else tmpC.copy(cAuroraGreen);
-                colArr[i * 3] = tmpC.r; colArr[i * 3 + 1] = tmpC.g; colArr[i * 3 + 2] = tmpC.b;
+                if (roll < 0.46) tmpC.copy(cChampagne);
+                else if (roll < 0.72) tmpC.copy(cAmber);
+                else if (roll < 0.86) tmpC.copy(cSoftWhite);
+                else tmpC.copy(cAuroraMint);
+                // 树尖最上方 15% 温和压暗 0.65 倍，让立体五角星清澈凸显
+                const topAtten = t > 0.85 ? (1.0 - (t - 0.85) * 2.2) : 1.0;
+                colArr[i * 3] = tmpC.r * topAtten;
+                colArr[i * 3 + 1] = tmpC.g * topAtten;
+                colArr[i * 3 + 2] = tmpC.b * topAtten;
             }
             const fGeo = new THREE.BufferGeometry();
             fGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
             fGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
             const fMat = new THREE.PointsMaterial({
-                size: IS_MOBILE ? 0.56 : 0.50,
+                size: IS_MOBILE ? 0.38 : 0.34,
                 map: createSoftDotTexture(),
                 vertexColors: true,
                 transparent: true,
-                opacity: 0.96,
+                opacity: 0.76,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false,
                 toneMapped: false
