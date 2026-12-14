@@ -699,6 +699,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
 
         // 只回收装饰粒子（InstancedMesh 批处理），不碰灯光、树顶星和照片组
         // 柔光精灵粒子树叶（5000 颗细碎发光松针 + 星光粒子，仅 1 次 Draw Call！）
+        let instancedMeshes = [], instParticles = [];
         let foliagePoints = null, foliageData = [];
         function createSoftDotTexture() {
             const c = document.createElement('canvas'); c.width = 64; c.height = 64;
