@@ -595,6 +595,7 @@
                 window.__LICENSE_OK = true;
                 const gate = document.getElementById('license-gate');
                 if (gate) gate.classList.add('unlocked');
+                setTimeout(() => { if (typeof window.ensureGestureReady === 'function') window.ensureGestureReady(); }, 250);
             }
             window.addEventListener('DOMContentLoaded', async function () {
                 const codeEl = document.getElementById('lic-machine-code');
@@ -1627,20 +1628,24 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             rebuildDecorations(); createSnow();
         };
 
-        // ---------- 摄像头 / 手势：带可见状态与重试 ----------
-        let CAM_STATE = 'idle', camStream = null, camStarting = false;
+        // ---------- 摄像头 / 手势：国内同源模型优先 + 清晰状态反馈 ----------
+        let CAM_STATE = 'idle', MODEL_STATE = 'idle', camStream = null, camStarting = false;
 
         function camHint() {
-            switch (CAM_STATE) {
-                case 'live': return STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）';
-                case 'requesting': return ' · 摄像头连接中…';
-                case 'denied': return ' · 摄像头权限被拒：点『重试』';
-                case 'busy': return ' · 摄像头被其他页面占用：关掉后用『重试』';
-                case 'no-device': return ' · 没找到摄像头';
-                case 'ended': return ' · 摄像头已断开：点『重试』';
-                case 'error': return ' · 摄像头异常：点『重试』';
-                default: return '';
+            if (CAM_STATE === 'requesting') return ' · 摄像头连接中…';
+            if (CAM_STATE === 'denied') return ' · 摄像头权限被拒（点地址栏允许）';
+            if (CAM_STATE === 'busy') return ' · 摄像头被其他页面占用';
+            if (CAM_STATE === 'no-device') return ' · 未检测到摄像头';
+            if (CAM_STATE === 'ended') return ' · 摄像头已断开';
+            if (CAM_STATE === 'error') return ' · 摄像头异常';
+            if (CAM_STATE === 'live') {
+                if (MODEL_STATE === 'loading') return ' · 手势模型加载中…';
+                if (MODEL_STATE === 'error') return ' · 手势模型加载失败（请检查网络）';
+                if (STATE.hand.detected) return latestGestureLabel ? (' · ' + latestGestureLabel) : ' · 手势识别中';
+                if (MODEL_STATE === 'ready') return ' · 手势已就绪（请伸手到镜头前）';
+                return ' · 摄像头已连接…';
             }
+            return '';
         }
 
         function setCamState(state, detail) {
@@ -1703,14 +1708,45 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
 
         async function initMediaPipe() {
             await startCamera();
+            MODEL_STATE = 'loading';
+            refreshHint();
             try {
                 const v = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
-                const opts = (delegate) => ({ baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
-                try { handLandmarker = await HandLandmarker.createFromOptions(v, opts("GPU")); }
-                catch (errGPU) { console.warn('GPU delegate failed, retry CPU', errGPU); handLandmarker = await HandLandmarker.createFromOptions(v, opts("CPU")); }
+                // 优先加载同源本地模型 ./hand_landmarker.task（国内直连秒开），失败再回退 Google CDN
+                const modelUrls = [
+                    "./hand_landmarker.task",
+                    "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+                ];
+                let created = null;
+                for (const url of modelUrls) {
+                    const opts = (delegate) => ({ baseOptions: { modelAssetPath: url, delegate }, runningMode: "VIDEO", numHands: 1 });
+                    try { created = await HandLandmarker.createFromOptions(v, opts("GPU")); break; }
+                    catch (errGPU) {
+                        console.warn('GPU delegate failed for', url, errGPU);
+                        try { created = await HandLandmarker.createFromOptions(v, opts("CPU")); break; }
+                        catch (errCPU) { console.warn('CPU delegate failed for', url, errCPU); }
+                    }
+                }
+                if (!created) throw new Error('all model sources failed');
+                handLandmarker = created;
+                MODEL_STATE = 'ready';
+                refreshHint();
                 predictWebcam();
-            } catch (e) { console.warn('hand model failed', e); }
+            } catch (e) {
+                MODEL_STATE = 'error';
+                refreshHint();
+                showToast('手势模型加载失败，可先用鼠标拖拽或按键操作');
+                console.warn('hand model failed', e);
+            }
         }
+        window.ensureGestureReady = () => {
+            if (CAM_STATE !== 'live') {
+                if (handLandmarker) startCamera();
+                else initMediaPipe();
+            } else if (videoElement && videoElement.paused) {
+                videoElement.play().catch(() => {});
+            }
+        };
 
         (function bindCamRetry() {
             const b = document.getElementById('cam-retry');
