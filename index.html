@@ -1485,7 +1485,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 if (!prevHandSmooth) {
                     prevHandSmooth = { x: rawX, y: rawY };
                 } else {
-                    const alpha = 0.42;
+                    const alpha = 0.5;
                     const sx = prevHandSmooth.x + (rawX - prevHandSmooth.x) * alpha;
                     const sy = prevHandSmooth.y + (rawY - prevHandSmooth.y) * alpha;
                     const dx = sx - prevHandSmooth.x;
@@ -1495,27 +1495,27 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
 
                     const now = performance.now();
                     if (STATE.mode === 'FOCUS') {
-                        // 看照片聚焦模式：累计明显横向挥手位移 -> 精准翻上一张 / 下一张
-                        if (Math.abs(dx) > 0.012 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+                        // 看照片聚焦模式：挥手精准翻上一张 / 下一张
+                        if (Math.abs(dx) > 0.008 && Math.abs(dx) > Math.abs(dy) * 1.1) {
                             swipeAccumX += dx;
                         } else {
-                            swipeAccumX *= 0.82;
+                            swipeAccumX *= 0.84;
                         }
-                        if (now - lastSwipeTime > 520 && Math.abs(swipeAccumX) > 0.19) {
+                        if (now - lastSwipeTime > 420 && Math.abs(swipeAccumX) > 0.12) {
                             const dir = swipeAccumX > 0 ? 1 : -1;
                             cycleFocusPhoto(dir);
                             lastSwipeTime = now;
                             swipeAccumX = 0;
                         }
-                    } else if (STATE.mode === 'SCATTER') {
-                        // 散开星云模式：挥手往哪就精准往哪转（死区过滤微抖，完全跟手！）
-                        const dead = 0.0045;
-                        const gain = CONFIG.interaction.rotationSpeed * 3.1;
+                    } else {
+                        // 聚合圣诞树 & 散开星云模式：全支持挥手识别方向翻动（手往哪挥就往哪翻！）
+                        const dead = 0.0025;
+                        const gain = CONFIG.interaction.rotationSpeed * 3.8;
                         if (Math.abs(dx) > dead) {
-                            handRotVel.y = handRotVel.y * 0.45 + (dx * gain * 16) * 0.55;
+                            handRotVel.y = handRotVel.y * 0.35 + (dx * gain * 22) * 0.65;
                         }
-                        if (Math.abs(dy) > dead) {
-                            handRotVel.x = handRotVel.x * 0.45 + (dy * gain * 11) * 0.55;
+                        if (Math.abs(dy) > dead && STATE.mode === 'SCATTER') {
+                            handRotVel.x = handRotVel.x * 0.4 + (dy * gain * 14) * 0.6;
                         }
                         swipeAccumX = 0;
                     }
@@ -1702,23 +1702,24 @@ window.addEventListener('keydown', (e) => {
                 STATE.rotation.y+=manualRotateState.y*s*dt;
                 handRotVel.x=0; handRotVel.y=0;
             } else if(STATE.mode==='SCATTER'){
-                // 相对位移挥手惯性衰减：手停下自然缓缓刹住，不再摇杆式停在边上狂转
-                if(STATE.hand.detected){
-                    STATE.rotation.y += handRotVel.y * dt;
-                    STATE.rotation.x = Math.max(-0.85, Math.min(0.85, STATE.rotation.x + handRotVel.x * dt));
-                    const decay = Math.pow(0.08, dt);
-                    handRotVel.x *= decay;
-                    handRotVel.y *= decay;
-                } else {
-                    handRotVel.x *= 0.88;
-                    handRotVel.y *= 0.88;
-                    STATE.rotation.y += (handRotVel.y + 0.14) * dt;
-                    STATE.rotation.x = Math.max(-0.85, Math.min(0.85, STATE.rotation.x + handRotVel.x * dt));
-                }
+                // 相对位移挥手惯性衰减：手停下自然缓缓刹住
+                STATE.rotation.y += (handRotVel.y + (STATE.hand.detected ? 0 : 0.14)) * dt;
+                STATE.rotation.x = Math.max(-0.85, Math.min(0.85, STATE.rotation.x + handRotVel.x * dt));
+                const decay = Math.pow(0.26, dt);
+                handRotVel.x *= decay;
+                handRotVel.y *= decay;
             } else {
-                handRotVel.x *= 0.85; handRotVel.y *= 0.85;
-                if(STATE.mode==='TREE'){STATE.rotation.y+=0.3*dt;STATE.rotation.x+=(0-STATE.rotation.x)*2.0*dt;}
-                else STATE.rotation.y+=0.1*dt;
+                if(STATE.mode==='TREE'){
+                    // 圣诞树聚合态也支持挥手方向翻动 + 惯性滑行！
+                    STATE.rotation.y += (0.28 + handRotVel.y) * dt;
+                    STATE.rotation.x += (0 - STATE.rotation.x) * 2.0 * dt;
+                    const decay = Math.pow(0.28, dt);
+                    handRotVel.y *= decay;
+                    handRotVel.x *= decay;
+                } else {
+                    handRotVel.x *= 0.85; handRotVel.y *= 0.85;
+                    STATE.rotation.y += 0.1 * dt;
+                }
             }
             
             mainGroup.rotation.y=STATE.rotation.y;mainGroup.rotation.x=STATE.rotation.x;
