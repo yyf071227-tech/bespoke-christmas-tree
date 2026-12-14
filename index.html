@@ -1706,13 +1706,33 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             }
         }
 
+        let modelStarting = false;
         async function initMediaPipe() {
-            await startCamera();
-            MODEL_STATE = 'loading';
-            refreshHint();
+            if (modelStarting) return;
+            modelStarting = true;
             try {
-                const v = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
-                // 优先加载同源本地模型 ./hand_landmarker.task（国内直连秒开），失败再回退 Google CDN
+                if (CAM_STATE !== 'live' && !camStarting) {
+                    await startCamera();
+                }
+                if (handLandmarker) {
+                    MODEL_STATE = 'ready';
+                    refreshHint();
+                    if (!window.__predictLoopStarted) { window.__predictLoopStarted = true; predictWebcam(); }
+                    return;
+                }
+                MODEL_STATE = 'loading';
+                refreshHint();
+                const wasmBases = [
+                    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm",
+                    "https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm",
+                    "https://unpkg.com/@mediapipe/tasks-vision@0.10.3/wasm"
+                ];
+                let v = null;
+                for (const wb of wasmBases) {
+                    try { v = await FilesetResolver.forVisionTasks(wb); break; }
+                    catch (ew) { console.warn('wasm base failed', wb, ew); }
+                }
+                if (!v) throw new Error('wasm resolver failed');
                 const modelUrls = [
                     "./hand_landmarker.task",
                     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
@@ -1731,18 +1751,23 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 handLandmarker = created;
                 MODEL_STATE = 'ready';
                 refreshHint();
-                predictWebcam();
+                if (!window.__predictLoopStarted) { window.__predictLoopStarted = true; predictWebcam(); }
             } catch (e) {
                 MODEL_STATE = 'error';
                 refreshHint();
                 showToast('手势模型加载失败，可先用鼠标拖拽或按键操作');
                 console.warn('hand model failed', e);
+            } finally {
+                modelStarting = false;
             }
         }
         window.ensureGestureReady = () => {
+            if (camStarting || modelStarting) return;
             if (CAM_STATE !== 'live') {
                 if (handLandmarker) startCamera();
                 else initMediaPipe();
+            } else if (!handLandmarker) {
+                initMediaPipe();
             } else if (videoElement && videoElement.paused) {
                 videoElement.play().catch(() => {});
             }
