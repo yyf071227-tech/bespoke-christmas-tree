@@ -1399,107 +1399,57 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             const goldGiftMat=new THREE.MeshStandardMaterial({map:makeGiftTex('#e8bd58','#d62839'),roughness:0.32,metalness:0.25});
             const cm=new THREE.MeshStandardMaterial({map:caneTexture,roughness:0.4});
 
-            const pineTex = createPineBranchTexture();
-            // 黄金平衡比例松枝（尺寸 1.42，隐约衬托在彩灯与礼盒之后，绝不遮盖璀璨星光）
-            const p1 = new THREE.PlaneGeometry(1.42, 1.42);
-            const p2 = new THREE.PlaneGeometry(1.42, 1.42);
-            p2.rotateY(Math.PI / 2.2);
-            const pos1 = p1.attributes.position.array, uv1 = p1.attributes.uv.array, idx1 = p1.index.array;
-            const pos2 = p2.attributes.position.array, uv2 = p2.attributes.uv.array, idx2 = p2.index.array;
-            const mPos = new Float32Array(pos1.length + pos2.length); mPos.set(pos1, 0); mPos.set(pos2, pos1.length);
-            const mUv = new Float32Array(uv1.length + uv2.length); mUv.set(uv1, 0); mUv.set(uv2, uv1.length);
-            const vOff = pos1.length / 3;
-            const mIdx = new Uint16Array(idx1.length + idx2.length); mIdx.set(idx1, 0);
-            for (let k = 0; k < idx2.length; k++) mIdx[idx1.length + k] = idx2[k] + vOff;
-            const pinePlane = new THREE.BufferGeometry();
-            pinePlane.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
-            pinePlane.setAttribute('uv', new THREE.BufferAttribute(mUv, 2));
-            pinePlane.setIndex(new THREE.BufferAttribute(mIdx, 1));
-            pinePlane.computeVertexNormals();
-            p1.dispose(); p2.dispose();
-
-            const pineMatDark = new THREE.MeshStandardMaterial({
-                map: pineTex, alphaTest: 0.20, side: THREE.DoubleSide,
-                roughness: 0.88, metalness: 0.04, color: 0x5c9674
-            });
-            const pineMatBright = new THREE.MeshStandardMaterial({
-                map: pineTex, alphaTest: 0.20, side: THREE.DoubleSide,
-                roughness: 0.82, metalness: 0.06, color: 0x98cfa9
-            });
-
-            // 8 类 InstancedMesh：真实实体松针枝条（2层明暗） + 精致丝带礼盒 + 发光灯珠
+            // 6 类精致礼盒与高光灯珠合并为 6 个 InstancedMesh（彻底移除贴图叶子，改用高密度璀璨粒子！）
             const specs = [
                 { geo: bg, mat: grm, items: [] },         // 0: 绿丝带礼盒
                 { geo: bg, mat: goldGiftMat, items: [] }, // 1: 金丝带礼盒
                 { geo: sg, mat: gm, items: [] },          // 2: 暖金小球
                 { geo: lg, mat: glowMat, items: [] },     // 3: 细碎星点发光灯珠
                 { geo: bg, mat: rm, items: [] },          // 4: 红丝带礼盒
-                { geo: cg, mat: cm, items: [] },          // 5: 拐杖糖
-                { geo: pinePlane, mat: pineMatDark, items: [] },   // 6: 深森林绿实体松枝
-                { geo: pinePlane, mat: pineMatBright, items: [] }  // 7: 翠绿带霜实体松枝
+                { geo: cg, mat: cm, items: [] }           // 5: 拐杖糖
             ];
 
-            // 900 组精致松针枝条（0.82 倍内缩在树冠中层，既显真实枝叶纹理，又把表层星光礼盒完全衬托出来！）
-            const branchCount = IS_MOBILE ? 500 : 900;
-            const th = CONFIG.particles.treeHeight, rMax = CONFIG.particles.treeRadius;
-            for (let i = 0; i < branchCount; i++) {
-                const u = Math.random();
-                const t = 1 - Math.pow(1 - u, 0.82);
-                const y = t * (th - 0.8) - th / 2 + 0.2;
-                const layerWave = 0.84 + 0.18 * Math.sin(t * 26.0);
-                const rm = Math.max(0.3, rMax * 0.84 * (1.0 - t) * layerWave);
-                const a = Math.random() * Math.PI * 2;
-                const radial = 0.48 + Math.random() * 0.52;
-                const r = rm * radial;
-                const tx = Math.cos(a) * r, ty = y, tz = Math.sin(a) * r;
-                let rs = 9 + Math.random() * 14;
-                const thS = Math.random() * Math.PI * 2, phS = Math.acos(2 * Math.random() - 1);
-                const sx = rs * Math.sin(phS) * Math.cos(thS), sy = rs * Math.sin(phS) * Math.sin(thS), sz = rs * Math.cos(phS);
-                const gIdx = radial > 0.78 ? 7 : 6;
-                const sc = (0.72 + (1 - t) * 0.55) * (0.85 + Math.random() * 0.35);
-                // 枝条朝外放射状斜向下伸展
-                const rx = 1.05 + (Math.random() - 0.5) * 0.35;
-                const ry = -a + Math.PI / 2 + (Math.random() - 0.5) * 0.4;
-                const rz = (Math.random() - 0.5) * 0.5;
-                specs[gIdx].items.push({
-                    tx, ty, tz, sx, sy, sz, x: tx, y: ty, z: tz,
-                    rx, ry, rz,
-                    vx: (Math.random() - 0.5) * 1.4, vy: (Math.random() - 0.5) * 1.4, vz: (Math.random() - 0.5) * 1.4,
-                    s: sc, curS: sc, isDust: false, isBranch: true, baseRx: rx, baseRz: rz, phase: Math.random() * 6.28
-                });
-            }
-
-            // 1800 颗细小金白星光微粒（不再用大绿光斑糊树叶，只做精致星光点缀）
-            const leafCount = IS_MOBILE ? 900 : 1800;
+            // 7500 颗高亮度璀璨星光粒子构筑饱满流光树冠（Points 仅 1 次 Draw Call，又亮又饱满！）
+            const leafCount = IS_MOBILE ? 3600 : 7500;
             const posArr = new Float32Array(leafCount * 3);
             const colArr = new Float32Array(leafCount * 3);
-            const cGold = new THREE.Color(0xffe79e), cWhite = new THREE.Color(0xffffff);
+            const cBrightWhite = new THREE.Color(0xfffcf0);
+            const cGold = new THREE.Color(0xffe184);
+            const cWarmGold = new THREE.Color(0xffbe55);
+            const cAuroraGreen = new THREE.Color(0x76e8b5);
             const tmpC = new THREE.Color();
+            const th = CONFIG.particles.treeHeight, rMax = CONFIG.particles.treeRadius;
             for (let i = 0; i < leafCount; i++) {
                 const u = Math.random();
-                const t = 1 - Math.pow(1 - u, 0.85);
+                const t = 1 - Math.pow(1 - u, 0.84);
                 const y = t * th - th / 2;
-                const rm = Math.max(0.25, rMax * (1.0 - t) * 1.04);
+                const layerWave = 0.86 + 0.18 * Math.sin(t * 28.0);
+                const rm = Math.max(0.28, rMax * (1.0 - t) * layerWave);
                 const a = Math.random() * Math.PI * 2;
-                const r = rm * (0.75 + Math.random() * 0.28);
+                const radial = Math.pow(Math.random(), 0.42);
+                const r = rm * radial;
                 const tx = Math.cos(a) * r, ty = y, tz = Math.sin(a) * r;
                 let rs = 10 + Math.random() * 16;
                 const th2 = Math.random() * Math.PI * 2, ph2 = Math.acos(2 * Math.random() - 1);
                 const sx = rs * Math.sin(ph2) * Math.cos(th2), sy = rs * Math.sin(ph2) * Math.sin(th2), sz = rs * Math.cos(ph2);
                 posArr[i * 3] = tx; posArr[i * 3 + 1] = ty; posArr[i * 3 + 2] = tz;
                 foliageData.push({ tx, ty, tz, sx, sy, sz, x: tx, y: ty, z: tz });
-                tmpC.copy(Math.random() > 0.35 ? cGold : cWhite);
+                const roll = Math.random();
+                if (roll < 0.34) tmpC.copy(cBrightWhite);
+                else if (roll < 0.72) tmpC.copy(cGold);
+                else if (roll < 0.88) tmpC.copy(cWarmGold);
+                else tmpC.copy(cAuroraGreen);
                 colArr[i * 3] = tmpC.r; colArr[i * 3 + 1] = tmpC.g; colArr[i * 3 + 2] = tmpC.b;
             }
             const fGeo = new THREE.BufferGeometry();
             fGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
             fGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
             const fMat = new THREE.PointsMaterial({
-                size: IS_MOBILE ? 0.32 : 0.26,
+                size: IS_MOBILE ? 0.56 : 0.50,
                 map: createSoftDotTexture(),
                 vertexColors: true,
                 transparent: true,
-                opacity: 0.88,
+                opacity: 0.96,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false,
                 toneMapped: false
@@ -1535,16 +1485,6 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 instancedMeshes.push(im);
                 instParticles.push({ im, items: sp.items });
             });
-            // 轻盈深墨绿半透树芯（保留纵深感但不死板厚重）
-            if (!window.__treeCoreMesh) {
-                const coreGeo = new THREE.ConeGeometry(CONFIG.particles.treeRadius * 0.56, CONFIG.particles.treeHeight * 0.82, 18);
-                const coreMat = new THREE.MeshStandardMaterial({
-                    color: 0x051f12, roughness: 0.96, metalness: 0.02, transparent: true, opacity: 0.72, emissive: 0x021208, emissiveIntensity: 0.28
-                });
-                window.__treeCoreMesh = new THREE.Mesh(coreGeo, coreMat);
-                window.__treeCoreMesh.position.set(0, -0.5, 0);
-                mainGroup.add(window.__treeCoreMesh);
-            }
             mainGroup.add(photoMeshGroup);
         }
 
