@@ -698,11 +698,33 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         }
 
         // 只回收装饰粒子（InstancedMesh 批处理），不碰灯光、树顶星和照片组
-        let instancedMeshes = [], instParticles = [];
+        // 柔光精灵粒子树叶（5000 颗细碎发光松针 + 星光粒子，仅 1 次 Draw Call！）
+        let foliagePoints = null, foliageData = [];
+        function createSoftDotTexture() {
+            const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+            const x = c.getContext('2d');
+            const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+            g.addColorStop(0.0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.32, 'rgba(255,255,255,0.75)');
+            g.addColorStop(0.7, 'rgba(255,255,255,0.18)');
+            g.addColorStop(1.0, 'rgba(255,255,255,0)');
+            x.fillStyle = g;
+            x.fillRect(0, 0, 64, 64);
+            const t = new THREE.CanvasTexture(c);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        }
         function clearInstancedDecorations() {
             instancedMeshes.forEach(im => { mainGroup.remove(im); im.geometry.dispose(); im.material.dispose(); });
             instancedMeshes = [];
             instParticles = [];
+            if (foliagePoints) {
+                mainGroup.remove(foliagePoints);
+                foliagePoints.geometry.dispose();
+                foliagePoints.material.dispose();
+                foliagePoints = null;
+                foliageData = [];
+            }
         }
         function rebuildDecorations() {
             clearInstancedDecorations();
@@ -725,116 +747,153 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             t.colorSpace = THREE.SRGBColorSpace;
             return t;
         }
-        function createAuroraTexture(c1, c2) {
-            const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
-            const cx = cv.getContext('2d');
-            const g = cx.createLinearGradient(0, 256, 0, 20);
-            g.addColorStop(0.0, 'rgba(0,0,0,0)');
-            g.addColorStop(0.22, c1);
-            g.addColorStop(0.55, c2);
-            g.addColorStop(0.85, 'rgba(80, 200, 255, 0.08)');
-            g.addColorStop(1.0, 'rgba(0,0,0,0)');
-            cx.fillStyle = g;
-            cx.fillRect(0, 0, 512, 256);
-            // 纵向极光光幕纹理条纹
-            for (let i = 0; i < 48; i++) {
-                const x = Math.random() * 512;
-                const w = 6 + Math.random() * 24;
-                const lg = cx.createLinearGradient(x, 0, x + w, 0);
-                lg.addColorStop(0, 'rgba(255,255,255,0)');
-                lg.addColorStop(0.5, 'rgba(180,255,230,0.08)');
-                lg.addColorStop(1, 'rgba(255,255,255,0)');
-                cx.fillStyle = lg;
-                cx.fillRect(x, 10, w, 230);
-            }
-            // 左右边缘羽化为纯黑，彻底消除矩形贴图边界
-            const fade = cx.createLinearGradient(0, 0, 512, 0);
-            fade.addColorStop(0.0, 'rgba(0,0,0,1)');
-            fade.addColorStop(0.18, 'rgba(0,0,0,0)');
-            fade.addColorStop(0.82, 'rgba(0,0,0,0)');
-            fade.addColorStop(1.0, 'rgba(0,0,0,1)');
-            cx.fillStyle = fade;
-            cx.fillRect(0, 0, 512, 256);
-            const t = new THREE.CanvasTexture(cv);
-            t.colorSpace = THREE.SRGBColorSpace;
-            return t;
+        function createAuroraShaderMat() {
+            return new THREE.ShaderMaterial({
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                side: THREE.DoubleSide,
+                uniforms: { uTime: { value: 0 } },
+                vertexShader: `
+                    varying vec2 vUv;
+                    void main() {
+                        vUv = uv;
+                        vec3 p = position;
+                        p.z += sin(uv.x * 6.2831 + position.x * 0.04) * 3.5;
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform float uTime;
+                    varying vec2 vUv;
+                    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+                    float noise(vec2 p){
+                        vec2 i = floor(p), f = fract(p);
+                        f = f*f*(3.0-2.0*f);
+                        return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+                                   mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+                    }
+                    void main() {
+                        float xFade = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
+                        float yFade = smoothstep(0.0, 0.30, vUv.y) * smoothstep(1.0, 0.25, vUv.y);
+                        float wave = noise(vec2(vUv.x * 5.5 + uTime * 0.08, vUv.y * 1.4 - uTime * 0.04));
+                        float curtain = noise(vec2(vUv.x * 16.0 - uTime * 0.12, 0.5)) * 0.7 + 0.3;
+                        float intensity = xFade * yFade * wave * curtain * 1.15;
+                        vec3 colGreen = vec3(0.14, 0.92, 0.66);
+                        vec3 colCyan  = vec3(0.16, 0.72, 0.98);
+                        vec3 colViolet = vec3(0.45, 0.38, 0.95);
+                        vec3 col = mix(colGreen, colCyan, smoothstep(0.2, 0.7, vUv.y));
+                        col = mix(col, colViolet, smoothstep(0.65, 1.0, vUv.y) * 0.65);
+                        gl_FragColor = vec4(col * intensity, intensity);
+                    }
+                `
+            });
         }
         function createStagePlatform() {
             if (stageMesh) return;
-            // 1. 雪原底座暖金光晕
+            // 1. 雪原底座暖金柔光舞台
             const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
             const cx = cv.getContext('2d');
-            const g = cx.createRadialGradient(256, 256, 12, 256, 256, 250);
-            g.addColorStop(0.0, 'rgba(255, 224, 155, 0.88)');
-            g.addColorStop(0.32, 'rgba(240, 195, 130, 0.48)');
-            g.addColorStop(0.65, 'rgba(55, 110, 145, 0.22)');
-            g.addColorStop(1.0, 'rgba(10, 22, 38, 0.0)');
+            const g = cx.createRadialGradient(256, 256, 10, 256, 256, 250);
+            g.addColorStop(0.0, 'rgba(255, 224, 155, 0.85)');
+            g.addColorStop(0.28, 'rgba(235, 188, 120, 0.42)');
+            g.addColorStop(0.60, 'rgba(35, 80, 115, 0.20)');
+            g.addColorStop(1.0, 'rgba(8, 18, 32, 0.0)');
             cx.fillStyle = g;
             cx.fillRect(0, 0, 512, 512);
             const tex = new THREE.CanvasTexture(cv);
             tex.colorSpace = THREE.SRGBColorSpace;
             stageMesh = new THREE.Mesh(
-                new THREE.CircleGeometry(28, 64),
+                new THREE.CircleGeometry(30, 64),
                 new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })
             );
             stageMesh.rotation.x = -Math.PI / 2;
             stageMesh.position.set(0, -12.6, 0);
             scene.add(stageMesh);
 
-            // 2. 底座细金发光轨道圆环
+            // 2. 底座双层细金发光轨道圆环
             stageRing = new THREE.Mesh(
-                new THREE.RingGeometry(10.8, 10.95, 72),
-                new THREE.MeshBasicMaterial({ color: 0xffe4a0, side: THREE.DoubleSide, transparent: true, opacity: 0.55, toneMapped: false })
+                new THREE.RingGeometry(10.6, 10.72, 96),
+                new THREE.MeshBasicMaterial({ color: 0xffe4a0, side: THREE.DoubleSide, transparent: true, opacity: 0.48, toneMapped: false })
             );
             stageRing.rotation.x = -Math.PI / 2;
             stageRing.position.set(0, -12.52, 0);
             scene.add(stageRing);
 
-            // 3. 远景低多边形雪山剪影
+            // 3. 连绵起伏的远景雪山剪影（不再是孤立金字塔！）
             mountainGroup = new THREE.Group();
-            const mMat1 = new THREE.MeshStandardMaterial({ color: 0x162b42, roughness: 0.92, metalness: 0.05, flatShading: true });
-            const mMat2 = new THREE.MeshStandardMaterial({ color: 0x223e5c, roughness: 0.88, metalness: 0.05, flatShading: true });
-            const count = 16;
-            for (let i = 0; i < count; i++) {
-                const ang = (i / count) * Math.PI * 2;
-                const rad = 54 + (i % 3) * 8;
-                const h = 11 + ((i * 7) % 10);
-                const w = 11 + ((i * 5) % 7);
-                const geo = new THREE.ConeGeometry(w, h, 4);
-                const m = new THREE.Mesh(geo, i % 2 === 0 ? mMat1 : mMat2);
-                m.position.set(Math.cos(ang) * rad, -12.6 + h * 0.42, Math.sin(ang) * rad);
-                m.rotation.y = ang + 0.4;
-                mountainGroup.add(m);
+            const ridgePts = 80, ridgeR = 68;
+            const posArr = [], colArr = [];
+            const cBase = new THREE.Color(0x0b1624), cPeak = new THREE.Color(0x3a5f82);
+            for (let i = 0; i < ridgePts; i++) {
+                const a0 = (i / ridgePts) * Math.PI * 2;
+                const a1 = ((i + 1) / ridgePts) * Math.PI * 2;
+                const hFn = a => 6.0 + Math.abs(Math.sin(a * 3.0 + 0.7)) * 8.5 + Math.abs(Math.cos(a * 7.0)) * 4.5 + Math.sin(a * 13.0) * 1.8;
+                const h0 = hFn(a0), h1 = hFn(a1);
+                const x0 = Math.cos(a0) * ridgeR, z0 = Math.sin(a0) * ridgeR;
+                const x1 = Math.cos(a1) * ridgeR, z1 = Math.sin(a1) * ridgeR;
+                const yBase = -13.0;
+                // 两个三角形组成一段连绵山脊面
+                posArr.push(x0, yBase, z0,  x1, yBase, z1,  x0, yBase + h0, z0);
+                posArr.push(x1, yBase, z1,  x1, yBase + h1, z1,  x0, yBase + h0, z0);
+                const t0 = Math.min(1, h0 / 18), t1 = Math.min(1, h1 / 18);
+                const col0 = cBase.clone().lerp(cPeak, t0), col1 = cBase.clone().lerp(cPeak, t1);
+                colArr.push(cBase.r,cBase.g,cBase.b, cBase.r,cBase.g,cBase.b, col0.r,col0.g,col0.b);
+                colArr.push(cBase.r,cBase.g,cBase.b, col1.r,col1.g,col1.b, col0.r,col0.g,col0.b);
             }
+            const mGeo = new THREE.BufferGeometry();
+            mGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+            mGeo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+            const mMesh = new THREE.Mesh(mGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true }));
+            mountainGroup.add(mMesh);
+
+            // 远景山脚小黑松剪影
+            const pineGeo = new THREE.ConeGeometry(0.95, 3.2, 5);
+            const pineMat = new THREE.MeshBasicMaterial({ color: 0x091622 });
+            const pineIM = new THREE.InstancedMesh(pineGeo, pineMat, 42);
+            const dummy = new THREE.Object3D();
+            for (let i = 0; i < 42; i++) {
+                const a = (i / 42) * Math.PI * 2 + (Math.random() - 0.5) * 0.1;
+                const r = 42 + Math.random() * 14;
+                const sc = 0.7 + Math.random() * 0.9;
+                dummy.position.set(Math.cos(a) * r, -12.6 + 1.4 * sc, Math.sin(a) * r);
+                dummy.scale.setScalar(sc);
+                dummy.updateMatrix();
+                pineIM.setMatrixAt(i, dummy.matrix);
+            }
+            mountainGroup.add(pineIM);
             scene.add(mountainGroup);
 
-            // 4. 夜空极光光带
-            const aTex1 = createAuroraTexture('rgba(38, 235, 175, 0.42)', 'rgba(42, 195, 255, 0.24)');
-            const aTex2 = createAuroraTexture('rgba(55, 245, 195, 0.32)', 'rgba(110, 145, 255, 0.20)');
-            const aMat1 = new THREE.MeshBasicMaterial({ map: aTex1, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-            const aMat2 = new THREE.MeshBasicMaterial({ map: aTex2, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-            const am1 = new THREE.Mesh(new THREE.PlaneGeometry(110, 26), aMat1);
-            am1.position.set(-14, 15, -44); am1.rotation.z = -0.22; am1.rotation.y = 0.2;
-            const am2 = new THREE.Mesh(new THREE.PlaneGeometry(98, 22), aMat2);
-            am2.position.set(16, 17, -48); am2.rotation.z = 0.16; am2.rotation.y = -0.18;
+            // 4. 无接缝 GLSL 流动极光幕
+            const aMat1 = createAuroraShaderMat();
+            const aMat2 = createAuroraShaderMat();
+            const am1 = new THREE.Mesh(new THREE.PlaneGeometry(140, 34, 48, 8), aMat1);
+            am1.position.set(0, 16, -48); am1.rotation.z = -0.12;
+            const am2 = new THREE.Mesh(new THREE.PlaneGeometry(120, 26, 40, 8), aMat2);
+            am2.position.set(8, 19, -56); am2.rotation.z = 0.14;
             scene.add(am1); scene.add(am2);
             auroraMeshes = [am1, am2];
 
-            // 5. 树身发光金色螺旋丝带
+            // 5. 树身发光金色螺旋丝带（双层细光带更有光晕层次）
             const pts = [];
-            const turns = 6.5, segs = 140, th = CONFIG.particles.treeHeight;
+            const turns = 6.5, segs = 160, th = CONFIG.particles.treeHeight;
             for (let i = 0; i <= segs; i++) {
                 const u = i / segs;
                 const y = u * (th - 1.2) - th / 2 + 0.4;
-                const r = (CONFIG.particles.treeRadius * 1.06) * (1 - u * 0.94) + 0.3;
+                const r = (CONFIG.particles.treeRadius * 1.04) * (1 - u * 0.94) + 0.28;
                 const a = u * turns * Math.PI * 2;
                 pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
             }
             const curve = new THREE.CatmullRomCurve3(pts);
-            spiralRibbon = new THREE.Mesh(
-                new THREE.TubeGeometry(curve, 140, 0.065, 6, false),
-                new THREE.MeshBasicMaterial({ color: 0xffe9a6, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, toneMapped: false })
-            );
+            spiralRibbon = new THREE.Group();
+            spiralRibbon.add(new THREE.Mesh(
+                new THREE.TubeGeometry(curve, 160, 0.045, 6, false),
+                new THREE.MeshBasicMaterial({ color: 0xfff0be, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, toneMapped: false })
+            ));
+            spiralRibbon.add(new THREE.Mesh(
+                new THREE.TubeGeometry(curve, 160, 0.14, 6, false),
+                new THREE.MeshBasicMaterial({ color: 0xffcf70, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, toneMapped: false })
+            ));
             mainGroup.add(spiralRibbon);
         }
         function startCountdown() {
@@ -1282,49 +1341,76 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
         }
         function createParticles() {
-            const sg=new THREE.SphereGeometry(0.30,10,10);
-            const bg=new THREE.BoxGeometry(0.58,0.58,0.58);
-            const lg=new THREE.SphereGeometry(0.15,7,7);
-            const leafGeo=new THREE.ConeGeometry(0.32,0.85,4);
+            const sg=new THREE.SphereGeometry(0.24,10,10);
+            const bg=new THREE.BoxGeometry(0.46,0.46,0.46);
+            const lg=new THREE.SphereGeometry(0.13,7,7);
             const c=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-0.5,0),new THREE.Vector3(0,0.3,0),new THREE.Vector3(0.1,0.5,0),new THREE.Vector3(0.3,0.4,0)]);
             const cg=new THREE.TubeGeometry(c,12,0.08,6,false);
 
             const gm=new THREE.MeshStandardMaterial({color:CONFIG.colors.champagneGold,metalness:0.85,roughness:0.18,envMapIntensity:1.8,emissive:CONFIG.colors.champagneGold,emissiveIntensity:0.45});
-            const glowMat=new THREE.MeshBasicMaterial({color:0xfff1c4,toneMapped:false});
-            const leafMat=new THREE.MeshStandardMaterial({color:0x135c32,roughness:0.78,metalness:0.08,emissive:0x072915,emissiveIntensity:0.45,flatShading:true});
-            const leafMat2=new THREE.MeshStandardMaterial({color:0x1d7a44,roughness:0.72,metalness:0.08,emissive:0x0a381d,emissiveIntensity:0.4,flatShading:true});
-            const grm=new THREE.MeshStandardMaterial({map:makeGiftTex('#156b38','#ffd86b'),roughness:0.45,metalness:0.15});
-            const rm=new THREE.MeshStandardMaterial({map:makeGiftTex('#c91e34','#fff1c1'),roughness:0.35,metalness:0.15});
-            const goldGiftMat=new THREE.MeshStandardMaterial({map:makeGiftTex('#e8bd58','#d62839'),roughness:0.35,metalness:0.25});
+            const glowMat=new THREE.MeshBasicMaterial({color:0xfff3cb,toneMapped:false});
+            const grm=new THREE.MeshStandardMaterial({map:makeGiftTex('#156b38','#ffd86b'),roughness:0.42,metalness:0.15});
+            const rm=new THREE.MeshStandardMaterial({map:makeGiftTex('#c91e34','#fff1c1'),roughness:0.32,metalness:0.15});
+            const goldGiftMat=new THREE.MeshStandardMaterial({map:makeGiftTex('#e8bd58','#d62839'),roughness:0.32,metalness:0.25});
             const cm=new THREE.MeshStandardMaterial({map:caneTexture,roughness:0.4});
 
-            // 8 类合并为 8 个 InstancedMesh：包含浓密翠绿松针树叶 + 丝带礼盒 + 细碎星点灯珠
+            // 6 类精致礼盒与灯珠合并为 6 个 InstancedMesh
             const specs = [
                 { geo: bg, mat: grm, items: [] },         // 0: 绿丝带礼盒
                 { geo: bg, mat: goldGiftMat, items: [] }, // 1: 金丝带礼盒
                 { geo: sg, mat: gm, items: [] },          // 2: 暖金小球
                 { geo: lg, mat: glowMat, items: [] },     // 3: 细碎星点发光灯珠
                 { geo: bg, mat: rm, items: [] },          // 4: 红丝带礼盒
-                { geo: cg, mat: cm, items: [] },          // 5: 拐杖糖
-                { geo: leafGeo, mat: leafMat, items: [] },// 6: 深绿松针树叶
-                { geo: leafGeo, mat: leafMat2, items: [] }// 7: 翠绿松针树叶
+                { geo: cg, mat: cm, items: [] }           // 5: 拐杖糖
             ];
 
-            // 先生成 1400 枚浓密松针树叶构筑饱满树冠（仅 2 次 Draw Call）
-            const leafCount = IS_MOBILE ? 800 : 1400;
-            for(let i=0;i<leafCount;i++){
-                const gIdx = (i % 2 === 0) ? 6 : 7;
-                const p = calcTreeAndScatter(false);
-                // 树叶略微向树心收拢 0.88 倍，把礼盒和彩灯衬托在表层
-                const s = 0.72 + Math.random() * 0.75;
-                specs[gIdx].items.push({
-                    tx:p.tx*0.86, ty:p.ty, tz:p.tz*0.86, sx:p.sx, sy:p.sy, sz:p.sz,
-                    x:p.tx*0.86, y:p.ty, z:p.tz*0.86,
-                    rx:(Math.random()-0.5)*1.4, ry:Math.random()*6.28, rz:(Math.random()-0.5)*1.4,
-                    vx:(Math.random()-0.5)*1.6, vy:(Math.random()-0.5)*1.6, vz:(Math.random()-0.5)*1.6,
-                    s:s, curS:s, isDust:false, phase:Math.random()*6.28
-                });
+            // 5000 颗柔光粒子松针树叶（Points 仅 1 次 Draw Call，呈现蓬松璀璨松枝光晕！）
+            const leafCount = IS_MOBILE ? 2600 : 5200;
+            const posArr = new Float32Array(leafCount * 3);
+            const colArr = new Float32Array(leafCount * 3);
+            const cDeep = new THREE.Color(0x0b4f2a), cMid = new THREE.Color(0x1b854b), cGold = new THREE.Color(0xffe79e);
+            const tmpC = new THREE.Color();
+            const h = CONFIG.particles.treeHeight, rMax = CONFIG.particles.treeRadius;
+            for (let i = 0; i < leafCount; i++) {
+                // 分层树枝波浪式取样：让树身呈现一圈圈蓬松松枝层次
+                const u = Math.random();
+                const t = 1 - Math.pow(1 - u, 0.85);
+                const y = t * h - h / 2;
+                const branchWave = 0.82 + 0.24 * Math.sin(t * 28.0);
+                const rm = Math.max(0.25, rMax * (1.0 - t) * branchWave);
+                const a = Math.random() * Math.PI * 2;
+                const radial = Math.pow(Math.random(), 0.45);
+                const r = rm * radial;
+                const tx = Math.cos(a) * r, ty = y, tz = Math.sin(a) * r;
+
+                let rs = 10 + Math.random() * 16;
+                const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+                const sx = rs * Math.sin(ph) * Math.cos(th), sy = rs * Math.sin(ph) * Math.sin(th), sz = rs * Math.cos(ph);
+
+                posArr[i * 3] = tx; posArr[i * 3 + 1] = ty; posArr[i * 3 + 2] = tz;
+                foliageData.push({ tx, ty, tz, sx, sy, sz, x: tx, y: ty, z: tz });
+
+                // 外缘偏翠绿+金尖星光，内芯偏深森林绿，层次逼真
+                const roll = Math.random();
+                if (roll > 0.82) tmpC.copy(cGold);
+                else tmpC.copy(cDeep).lerp(cMid, radial * 0.85 + Math.random() * 0.2);
+                colArr[i * 3] = tmpC.r; colArr[i * 3 + 1] = tmpC.g; colArr[i * 3 + 2] = tmpC.b;
             }
+            const fGeo = new THREE.BufferGeometry();
+            fGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+            fGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+            const fMat = new THREE.PointsMaterial({
+                size: IS_MOBILE ? 0.52 : 0.46,
+                map: createSoftDotTexture(),
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.92,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                toneMapped: false
+            });
+            foliagePoints = new THREE.Points(fGeo, fMat);
+            mainGroup.add(foliagePoints);
 
             for(let i=0;i<CONFIG.particles.count;i++){
                 const r=Math.random(); let gIdx=0, isBulb=false;
@@ -1384,6 +1470,24 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             const kRot = Math.min(1, dt);
             const kScale = Math.min(1, 6.0 * dt);
             const isScatter = (mode === 'SCATTER' || mode === 'FOCUS');
+            // 更新柔光松针粒子（聚合成树 / 散开星云）
+            if (foliagePoints && foliageData.length) {
+                const posAttr = foliagePoints.geometry.attributes.position;
+                const arr = posAttr.array;
+                for (let i = 0; i < foliageData.length; i++) {
+                    const f = foliageData[i];
+                    const tx = isScatter ? f.sx : f.tx;
+                    const ty = isScatter ? f.sy : f.ty;
+                    const tz = isScatter ? f.sz : f.tz;
+                    f.x += (tx - f.x) * kPos;
+                    f.y += (ty - f.y) * kPos;
+                    f.z += (tz - f.z) * kPos;
+                    arr[i * 3] = f.x;
+                    arr[i * 3 + 1] = f.y;
+                    arr[i * 3 + 2] = f.z;
+                }
+                posAttr.needsUpdate = true;
+            }
             for (let g = 0; g < instParticles.length; g++) {
                 const grp = instParticles[g];
                 const im = grp.im, items = grp.items;
@@ -1917,8 +2021,8 @@ window.addEventListener('keydown', (e) => {
             
             mainGroup.rotation.y=STATE.rotation.y;mainGroup.rotation.x=STATE.rotation.x;
             if (auroraMeshes.length) {
-                auroraMeshes[0].position.x = -14 + Math.sin(et * 0.25) * 3.5;
-                auroraMeshes[1].position.x = 16 + Math.cos(et * 0.2) * 3.0;
+                auroraMeshes[0].material.uniforms.uTime.value = et;
+                auroraMeshes[1].material.uniforms.uTime.value = et * 0.8 + 4.0;
             }
             updateInstancedParticles(dt,et,STATE.mode);
             particleSystem.forEach(p=>p.update(dt,STATE.mode,STATE.focusTarget));
