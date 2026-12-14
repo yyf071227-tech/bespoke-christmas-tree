@@ -1282,28 +1282,49 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
         }
         function createParticles() {
-            const sg=new THREE.SphereGeometry(0.32,12,12);
-            const bg=new THREE.BoxGeometry(0.62,0.62,0.62);
-            const lg=new THREE.SphereGeometry(0.16,7,7);
+            const sg=new THREE.SphereGeometry(0.30,10,10);
+            const bg=new THREE.BoxGeometry(0.58,0.58,0.58);
+            const lg=new THREE.SphereGeometry(0.15,7,7);
+            const leafGeo=new THREE.ConeGeometry(0.32,0.85,4);
             const c=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-0.5,0),new THREE.Vector3(0,0.3,0),new THREE.Vector3(0.1,0.5,0),new THREE.Vector3(0.3,0.4,0)]);
             const cg=new THREE.TubeGeometry(c,12,0.08,6,false);
 
             const gm=new THREE.MeshStandardMaterial({color:CONFIG.colors.champagneGold,metalness:0.85,roughness:0.18,envMapIntensity:1.8,emissive:CONFIG.colors.champagneGold,emissiveIntensity:0.45});
             const glowMat=new THREE.MeshBasicMaterial({color:0xfff1c4,toneMapped:false});
+            const leafMat=new THREE.MeshStandardMaterial({color:0x135c32,roughness:0.78,metalness:0.08,emissive:0x072915,emissiveIntensity:0.45,flatShading:true});
+            const leafMat2=new THREE.MeshStandardMaterial({color:0x1d7a44,roughness:0.72,metalness:0.08,emissive:0x0a381d,emissiveIntensity:0.4,flatShading:true});
             const grm=new THREE.MeshStandardMaterial({map:makeGiftTex('#156b38','#ffd86b'),roughness:0.45,metalness:0.15});
             const rm=new THREE.MeshStandardMaterial({map:makeGiftTex('#c91e34','#fff1c1'),roughness:0.35,metalness:0.15});
             const goldGiftMat=new THREE.MeshStandardMaterial({map:makeGiftTex('#e8bd58','#d62839'),roughness:0.35,metalness:0.25});
             const cm=new THREE.MeshStandardMaterial({map:caneTexture,roughness:0.4});
 
-            // 6 类饰品合并为 6 个 InstancedMesh（细碎星点灯珠占比最高，红/绿/金丝带礼盒点缀）
+            // 8 类合并为 8 个 InstancedMesh：包含浓密翠绿松针树叶 + 丝带礼盒 + 细碎星点灯珠
             const specs = [
                 { geo: bg, mat: grm, items: [] },         // 0: 绿丝带礼盒
                 { geo: bg, mat: goldGiftMat, items: [] }, // 1: 金丝带礼盒
                 { geo: sg, mat: gm, items: [] },          // 2: 暖金小球
                 { geo: lg, mat: glowMat, items: [] },     // 3: 细碎星点发光灯珠
                 { geo: bg, mat: rm, items: [] },          // 4: 红丝带礼盒
-                { geo: cg, mat: cm, items: [] }           // 5: 拐杖糖
+                { geo: cg, mat: cm, items: [] },          // 5: 拐杖糖
+                { geo: leafGeo, mat: leafMat, items: [] },// 6: 深绿松针树叶
+                { geo: leafGeo, mat: leafMat2, items: [] }// 7: 翠绿松针树叶
             ];
+
+            // 先生成 1400 枚浓密松针树叶构筑饱满树冠（仅 2 次 Draw Call）
+            const leafCount = IS_MOBILE ? 800 : 1400;
+            for(let i=0;i<leafCount;i++){
+                const gIdx = (i % 2 === 0) ? 6 : 7;
+                const p = calcTreeAndScatter(false);
+                // 树叶略微向树心收拢 0.88 倍，把礼盒和彩灯衬托在表层
+                const s = 0.72 + Math.random() * 0.75;
+                specs[gIdx].items.push({
+                    tx:p.tx*0.86, ty:p.ty, tz:p.tz*0.86, sx:p.sx, sy:p.sy, sz:p.sz,
+                    x:p.tx*0.86, y:p.ty, z:p.tz*0.86,
+                    rx:(Math.random()-0.5)*1.4, ry:Math.random()*6.28, rz:(Math.random()-0.5)*1.4,
+                    vx:(Math.random()-0.5)*1.6, vy:(Math.random()-0.5)*1.6, vz:(Math.random()-0.5)*1.6,
+                    s:s, curS:s, isDust:false, phase:Math.random()*6.28
+                });
+            }
 
             for(let i=0;i<CONFIG.particles.count;i++){
                 const r=Math.random(); let gIdx=0, isBulb=false;
