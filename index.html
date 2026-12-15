@@ -1156,7 +1156,8 @@ function initSnowAndFloor(scene) {
   dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(0.5, 'rgba(230,245,255,0.65)'); dg.addColorStop(1, 'rgba(255,255,255,0)');
   dx.fillStyle = dg; dx.fillRect(0,0,32,32);
   window.__softDot = new T.CanvasTexture(dotC);
-  snowPoints = new T.Points(sGeo, new T.PointsMaterial({ map: window.__softDot, size: 0.24, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending }));
+  snowPoints = new T.Points(sGeo, new T.PointsMaterial({ map: window.__softDot, size: 0.24, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+  snowPoints.visible = false;
   scene.add(snowPoints);
 
   // 指尖下雪轨迹粒子池
@@ -1184,8 +1185,8 @@ window.toggleBlizzard = () => {
   blizzardMode = !blizzardMode;
   const btn = document.getElementById('dock-snow'), txt = document.getElementById('dock-snow-txt');
   btn && btn.classList.toggle('active', blizzardMode);
-  if (txt) txt.textContent = blizzardMode ? '暴雪中' : '下雪';
-  showToast(blizzardMode ? '❄️ 已开启漫天暴雪' : '🌨 已恢复轻柔飘雪');
+  if (txt) txt.textContent = blizzardMode ? '降雪中' : '下雪';
+  showToast(blizzardMode ? '❄️ 已开启漫天降雪' : '✨ 已停止降雪');
 };
 
 // 电影级极光浪漫特效（零散碎粒子：丝滑长尾流星 + 柔光涟漪环 + 暖金祈愿天灯）
@@ -1968,9 +1969,9 @@ function animate() {
     else if (ph.homeQuat) ph.mesh.quaternion.slerp(ph.homeQuat, Math.min(1, dt * 4.5));
   }
 
-  // 环境飘雪 / 暴雪（支持食指下滑触发 6 秒漫天降雪）
+  // 仅在手势（食指下滑 6 秒）或手动点击「下雪」按钮/W 键后才飘雪
   const nowMs = performance.now();
-  const spMul = (blizzardMode || nowMs < snowBurstUntil) ? 3.4 : 1.0;
+  const snowActive = blizzardMode || nowMs < snowBurstUntil;
   if (nowMs < snowBurstUntil && Math.floor(nowMs / 500) !== window.__lastSnowHintTick) {
     window.__lastSnowHintTick = Math.floor(nowMs / 500);
     refreshHint();
@@ -1978,13 +1979,19 @@ function animate() {
     window.__lastSnowHintTick = 0;
     refreshHint();
   }
-  for (let i = 0; i < SNOW_COUNT; i++) {
-    snowPos[i*3] += (snowVel[i*3] * spMul + Math.sin(et * 0.6 + i) * 0.18) * dt;
-    snowPos[i*3+1] -= snowVel[i*3+1] * spMul * dt;
-    snowPos[i*3+2] += snowVel[i*3+2] * dt;
-    if (snowPos[i*3+1] < -9) { snowPos[i*3+1] = 19; snowPos[i*3] = (Math.random() - 0.5) * 48; }
+  const targetSnowOp = snowActive ? 0.9 : 0;
+  snowPoints.material.opacity += (targetSnowOp - snowPoints.material.opacity) * Math.min(1, dt * 3.2);
+  snowPoints.visible = snowPoints.material.opacity > 0.015;
+  if (snowPoints.visible) {
+    const spMul = 2.6;
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      snowPos[i*3] += (snowVel[i*3] * spMul + Math.sin(et * 0.6 + i) * 0.18) * dt;
+      snowPos[i*3+1] -= snowVel[i*3+1] * spMul * dt;
+      snowPos[i*3+2] += snowVel[i*3+2] * dt;
+      if (snowPos[i*3+1] < -9) { snowPos[i*3+1] = 19; snowPos[i*3] = (Math.random() - 0.5) * 48; }
+    }
+    snowPoints.geometry.attributes.position.needsUpdate = true;
   }
-  snowPoints.geometry.attributes.position.needsUpdate = true;
 
   // 指尖下雪轨迹更新
   const fp = fingerSnowPoints.geometry.attributes.position.array;
