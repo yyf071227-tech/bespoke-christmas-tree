@@ -574,7 +574,7 @@
   <div style="font-size:10px;color:var(--muted);line-height:1.55;margin-top:4px;">
     ✊ 握拳：聚合成树<br>
     🖐 张手：绽放星光 + 挥手翻转<br>
-    ☝ 竖起食指指天：召唤漫天雪花（放下 6 秒渐停）<br>
+    👍 竖大拇指点赞：召唤漫天雪花（放下 6 秒渐停）<br>
     ✌ 比耶手势：随机绽放花形烟花<br>
     🤏 捏合：抓取放大照片
   </div>
@@ -612,7 +612,7 @@
       <p style="line-height:1.85;margin-bottom:0;color:#e6f0f5;">
         <strong>✊ 握紧拳头</strong>：聚合成茂密极光圣诞树<br>
         <strong>🖐 张开手掌</strong>：绽放成满天星光，左右/上下挥手 360° 翻转<br>
-        <strong>☝ 竖起食指指天</strong>：直接召唤漫天飘雪（放下手后延续 6 秒渐隐停雪，无需费力下滑）<br>
+        <strong>👍 竖大拇指点赞</strong>：专属召唤漫天飘雪（放下手后延续 6 秒渐隐停雪，与烟花/绽放完全不冲突）<br>
         <strong>✌ 比耶（剪刀手）</strong>：夜空随机位置绽放 5/6/8 瓣双层花形星芒烟花<br>
         <strong>🤏 捏合手指</strong>：抓取放大一张照片（看照片时左右挥手切上下张）
       </p>
@@ -1587,7 +1587,7 @@ function refreshHint() {
     if (MODEL_STATE === 'loading') t = ' · 手势模型加载中…';
     else if (MODEL_STATE === 'error') t = ' · 模型加载失败';
     else if (STATE.hand.detected) t = ' · ' + (latestGestureLabel || '手势识别中');
-    else if (MODEL_STATE === 'ready') t = ' · 手势就绪（✊聚 / 🖐绽 / ☝雪 / ✌流星）';
+    else if (MODEL_STATE === 'ready') t = ' · 手势就绪（✊聚 / 🖐绽 / 👍雪 / ✌烟花）';
   }
   const s = m + snowTag + t; if (el.textContent !== s) el.textContent = s;
 }
@@ -1698,50 +1698,51 @@ function processGestures(lm, now) {
   const avgTip = (d(lm[8], pc) + d(lm[12], pc) + d(lm[16], pc) + d(lm[20], pc)) / 4 / palm;
   const pinch = d(lm[4], lm[8]) / palm;
 
-  // 把指尖映射为 3D 世界坐标，用于指尖雪花轨迹
-  const fx = -(lm[8].x - 0.5) * 20, fy = -(lm[8].y - 0.5) * 13 + 1.5;
-
-  // 独立几何判定「竖起食指」与「比耶」，放在握拳之前避免因其他手指握紧拉低 avgTip 导致误判
-  const isIndexOnly = d8 > d(lm[6], w) * 1.14 && d8 > d12 * 1.20 && d8 > d16 * 1.22 && d8 > d20 * 1.18 && d8 > palm * 1.32;
-  const isPeace = ext[0] && ext[1] && !ext[2] && !ext[3] && d12 > d16 * 1.18;
+  // 5大手势物理互斥判定（握拳 / 竖大拇指 / 比耶 / 捏合 / 张手），全部通过 gHold 防抖，切换动作零误触
+  const thumbX = -(lm[4].x - 0.5) * 20, thumbY = -(lm[4].y - 0.5) * 13 + 1.5;
+  const isThumbUp = extN === 0
+    && d(lm[4], lm[5]) > palm * 0.68
+    && d(lm[4], w) > d(lm[3], w) * 1.12
+    && d(lm[4], lm[9]) > palm * 0.62
+    && (lm[4].y < lm[5].y - palm * 0.16);
+  const isPeace = ext[0] && ext[1] && !ext[2] && !ext[3] && d12 > d16 * 1.22 && d8 > d16 * 1.20;
 
   let det = '';
-  if (isIndexOnly) {
-    // ☝ 竖起食指指天：立即召唤漫天雪花（放下手后继续飘雪 6 秒渐隐停雪）
-    if (now - lastSnowBurst > 1500) showToast('❄️ 召唤漫天雪花中…');
-    snowBurstUntil = now + 6000;
-    lastSnowBurst = now;
-    latestGestureLabel = '❄️ 竖起食指 · 召唤降雪中';
-    spawnFingerSnow(fx, fy, 4);
+  if (isThumbUp) {
+    det = 'SNOW'; latestGestureLabel = '👍 点赞 · 召唤降雪';
   } else if (isPeace) {
-    prevIdxY = null; idxDownAcc = 0;
-    // ✌ 比耶 / 剪刀手：随机夜空位置划过极光流星 + 柔雾星云光晕
-    latestGestureLabel = '✌ 比耶 · 花形烟花';
-    if (now - lastGestureFw > 780) {
-      window.launchFirework();
-      lastGestureFw = now;
-    }
+    det = 'FIREWORK'; latestGestureLabel = '✌ 比耶 · 花形烟花';
   } else if ((extN === 0 && avgTip < 1.06) || (extN <= 1 && avgTip < 0.88)) {
     det = 'TREE'; latestGestureLabel = '✊ 握拳 · 聚合成树';
-    prevIdxY = null; idxDownAcc = 0;
+  } else if (pinch < 0.36 && (ext[1] || ext[2]) && extN >= 2) {
+    det = 'GRAB'; latestGestureLabel = '🤏 捏合 · 抓取照片';
+  } else if (extN >= 4 || (STATE.mode === 'SCATTER' && extN >= 3 && avgTip > 1.12)) {
+    det = 'SCATTER'; latestGestureLabel = '🖐 张手 · 绽放翻转';
   } else {
-    prevIdxY = null; idxDownAcc = 0;
-    if (pinch < 0.36 && (ext[1] || ext[2]) && extN >= 2) {
-      det = 'GRAB'; latestGestureLabel = '🤏 捏合 · 抓取照片';
-    } else if (extN >= 4 || (STATE.mode === 'SCATTER' && extN >= 3 && avgTip > 1.12)) {
-      det = 'SCATTER'; latestGestureLabel = '🖐 张手 · 绽放翻转';
-    } else {
-      latestGestureLabel = '✋ 追踪中…';
-    }
+    latestGestureLabel = '✋ 追踪中…';
   }
 
   if (det) {
     if (det === gCand) gHold++; else { gCand = det; gHold = 1; }
-    const need = (det === 'TREE' && STATE.mode === 'SCATTER') ? 6 : det === 'GRAB' ? 3 : 2;
+    const need = det === 'SNOW' ? 4 : det === 'FIREWORK' ? 3 : (det === 'TREE' && STATE.mode === 'SCATTER') ? 6 : det === 'GRAB' ? 3 : 2;
     if (gHold >= need) {
-      if (det === 'TREE' && STATE.mode !== 'TREE') window.setMode('TREE');
-      else if (det === 'SCATTER' && STATE.mode !== 'SCATTER') { if (STATE.mode === 'FOCUS' && gHold < 7) return; window.setMode('SCATTER'); }
-      else if (det === 'GRAB' && STATE.mode !== 'FOCUS') window.triggerPhotoGrab();
+      if (det === 'SNOW') {
+        if (now - lastSnowBurst > 1500) showToast('❄️ 点赞成功 · 召唤漫天雪花');
+        snowBurstUntil = now + 6000;
+        lastSnowBurst = now;
+        spawnFingerSnow(thumbX, thumbY, 4);
+      } else if (det === 'FIREWORK') {
+        if (now - lastGestureFw > 780) {
+          window.launchFirework();
+          lastGestureFw = now;
+        }
+      } else if (det === 'TREE' && STATE.mode !== 'TREE') {
+        window.setMode('TREE');
+      } else if (det === 'SCATTER' && STATE.mode !== 'SCATTER') {
+        if (STATE.mode !== 'FOCUS' || gHold >= 7) window.setMode('SCATTER');
+      } else if (det === 'GRAB' && STATE.mode !== 'FOCUS') {
+        window.triggerPhotoGrab();
+      }
     }
   } else gHold = Math.max(0, gHold - 1);
 }
