@@ -528,7 +528,7 @@
 <div id="right-dock">
   <button type="button" class="dock-btn" id="dock-diy" onclick="toggleDIY()"><span class="ico">🎚</span><span>圣诞布置</span></button>
   <button type="button" class="dock-btn" id="dock-photo" onclick="openPhotoManager()"><span class="ico">🖼</span><span id="dock-photo-txt">回忆相册</span></button>
-  <button type="button" class="dock-btn" id="dock-fw" onclick="window.launchFirework()"><span class="ico">🌠</span><span>流星天灯</span></button>
+  <button type="button" class="dock-btn" id="dock-fw" onclick="window.launchFirework()"><span class="ico">🌠</span><span>极光流星</span></button>
   <button type="button" class="dock-btn" id="dock-snow" onclick="window.toggleBlizzard()"><span class="ico">❄️</span><span id="dock-snow-txt">下雪</span></button>
   <button type="button" class="dock-btn" id="dock-share" onclick="window.openShareModal()"><span class="ico">🎁</span><span>分享好友</span></button>
   <button type="button" class="dock-btn" id="dock-help" onclick="window.openGuideModal()"><span class="ico">❔</span><span>操作指南</span></button>
@@ -543,7 +543,7 @@
     <button class="dr-btn" onclick="setMode('SCATTER')">✨ 绽放星光</button>
   </div>
   <div class="dr-row">
-    <button class="dr-btn" onclick="window.launchFirework()">🌠 流星天灯 (F)</button>
+    <button class="dr-btn" onclick="window.launchFirework()">🌠 极光流星 (F)</button>
     <button class="dr-btn" onclick="window.toggleBlizzard()">❄️ 暴雪 (W)</button>
   </div>
   <div class="dr-sec">祝福语与排版</div>
@@ -574,13 +574,13 @@
   <div style="font-size:10px;color:var(--muted);line-height:1.55;margin-top:4px;">
     ✊ 握拳：聚合成树<br>
     🖐 张手：绽放星光 + 挥手翻转<br>
-    ☝ 食指向下滑动：下一阵雪 (6秒)<br>
-    ✌ 比耶手势：极光流星 + 祈愿天灯<br>
+    ☝ 竖起食指指天：召唤漫天雪花（放下 6 秒渐停）<br>
+    ✌ 比耶手势：随机极光流星雨 + 柔雾星云<br>
     🤏 捏合：抓取放大照片
   </div>
 </div>
 
-<div id="bottom-bar">拖动旋转 · 滚轮缩放 · 双击放流星天灯 · F流星天灯 / W暴雪 / 空格聚合 / Z绽放</div>
+<div id="bottom-bar">拖动旋转 · 滚轮缩放 · 双击放极光流星 · F流星 / W下雪 / 空格聚合 / Z绽放</div>
 <div id="gesture-hint">正在初始化极光圣诞树…</div>
 
 <div id="webcam-wrapper" class="camera-hidden">
@@ -612,8 +612,8 @@
       <p style="line-height:1.85;margin-bottom:0;color:#e6f0f5;">
         <strong>✊ 握紧拳头</strong>：聚合成茂密极光圣诞树<br>
         <strong>🖐 张开手掌</strong>：绽放成满天星光，左右/上下挥手 360° 翻转<br>
-        <strong>☝ 食指向下滑动</strong>：触发 6 秒漫天降雪，指尖飘出雪花轨迹<br>
-        <strong>✌ 比耶（剪刀手）</strong>：划过极光流星 + 升起暖金祈愿天灯<br>
+        <strong>☝ 竖起食指指天</strong>：直接召唤漫天飘雪（放下手后延续 6 秒渐隐停雪，无需费力下滑）<br>
+        <strong>✌ 比耶（剪刀手）</strong>：夜空随机位置划过纤细极光流星雨 + 双色柔雾星云光晕<br>
         <strong>🤏 捏合手指</strong>：抓取放大一张照片（看照片时左右挥手切上下张）
       </p>
     </div>
@@ -621,7 +621,7 @@
       <h4>🖱 鼠标 / 触控 / 快捷键</h4>
       <p style="line-height:1.85;margin-bottom:0;color:#e6f0f5;">
         <strong>拖动画面</strong>：旋转视角 · <strong>滚轮/双指</strong>：缩放<br>
-        <strong>双击屏幕 / F 键</strong>：放流星天灯 · <strong>W 键</strong>：切换常驻暴雪<br>
+        <strong>双击屏幕 / F 键</strong>：随机极光流星 · <strong>W 键</strong>：开/关常驻降雪<br>
         <strong>空格键</strong>：聚合圣诞树 · <strong>Z 键</strong>：绽放星光 · <strong>X 键</strong>：抓照片 · <strong>Esc</strong>：关闭弹窗
       </p>
     </div>
@@ -1189,152 +1189,118 @@ window.toggleBlizzard = () => {
   showToast(blizzardMode ? '❄️ 已开启漫天降雪' : '✨ 已停止降雪');
 };
 
-// 电影级极光浪漫特效（零散碎粒子：丝滑长尾流星 + 柔光涟漪环 + 暖金祈愿天灯）
+// 高级北欧极光夜空特效（随机位置：纤细长尾流星雨 + 通透双色柔雾星云散景，零散碎颗粒、零生硬贴图圈）
 function getMeteorTex() {
-  if (window.__meteorTex) return window.__meteorTex;
-  const c = document.createElement('canvas'); c.width = 512; c.height = 64;
+  if (window.__meteorTex2) return window.__meteorTex2;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 48;
   const x = c.getContext('2d');
-  // 主拖尾（右亮左渐隐，丝滑光学渐变）
-  const lg = x.createLinearGradient(0, 32, 480, 32);
-  lg.addColorStop(0.0, 'rgba(110, 230, 255, 0)');
-  lg.addColorStop(0.45, 'rgba(110, 240, 220, 0.28)');
-  lg.addColorStop(0.82, 'rgba(255, 226, 166, 0.80)');
-  lg.addColorStop(1.0, 'rgba(255, 252, 240, 1.0)');
+  // 极细优雅的流星尾迹
+  const lg = x.createLinearGradient(0, 24, 488, 24);
+  lg.addColorStop(0.0, 'rgba(130, 225, 255, 0)');
+  lg.addColorStop(0.55, 'rgba(120, 240, 218, 0.24)');
+  lg.addColorStop(0.86, 'rgba(255, 232, 184, 0.78)');
+  lg.addColorStop(1.0, 'rgba(255, 255, 255, 1.0)');
   x.fillStyle = lg;
   x.beginPath();
-  x.moveTo(0, 32);
-  x.quadraticCurveTo(360, 22, 476, 26);
-  x.lineTo(476, 38);
-  x.quadraticCurveTo(360, 42, 0, 32);
+  x.moveTo(0, 24);
+  x.quadraticCurveTo(380, 19, 486, 21.5);
+  x.lineTo(486, 26.5);
+  x.quadraticCurveTo(380, 29, 0, 24);
   x.closePath();
   x.fill();
-  // 头部柔和星芒
-  const rg = x.createRadialGradient(476, 32, 1, 476, 32, 28);
+  // 头部星芯柔光
+  const rg = x.createRadialGradient(486, 24, 0.5, 486, 24, 18);
   rg.addColorStop(0.0, 'rgba(255,255,255,1)');
-  rg.addColorStop(0.28, 'rgba(255,232,175,0.72)');
-  rg.addColorStop(0.65, 'rgba(120,235,255,0.18)');
+  rg.addColorStop(0.32, 'rgba(255,238,198,0.68)');
+  rg.addColorStop(0.7, 'rgba(130,235,255,0.16)');
   rg.addColorStop(1.0, 'rgba(0,0,0,0)');
   x.fillStyle = rg;
-  x.beginPath(); x.arc(476, 32, 28, 0, TAU); x.fill();
-  window.__meteorTex = new T.CanvasTexture(c);
-  window.__meteorTex.colorSpace = T.SRGBColorSpace;
-  return window.__meteorTex;
+  x.beginPath(); x.arc(486, 24, 18, 0, TAU); x.fill();
+  window.__meteorTex2 = new T.CanvasTexture(c);
+  window.__meteorTex2.colorSpace = T.SRGBColorSpace;
+  return window.__meteorTex2;
 }
-function getLanternTex() {
-  if (window.__lanternTex) return window.__lanternTex;
-  const c = document.createElement('canvas'); c.width = 128; c.height = 160;
-  const x = c.getContext('2d');
-  // 外层暖金光晕
-  const rg = x.createRadialGradient(64, 82, 8, 64, 82, 62);
-  rg.addColorStop(0.0, 'rgba(255, 242, 198, 0.92)');
-  rg.addColorStop(0.32, 'rgba(255, 190, 96, 0.45)');
-  rg.addColorStop(0.68, 'rgba(255, 138, 62, 0.12)');
-  rg.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-  x.fillStyle = rg; x.fillRect(0, 0, 128, 160);
-  // 柔美灯笼纸罩轮廓（上略宽下略收）
-  const bodyG = x.createLinearGradient(64, 52, 64, 112);
-  bodyG.addColorStop(0.0, 'rgba(255, 178, 86, 0.85)');
-  bodyG.addColorStop(0.65, 'rgba(255, 224, 148, 0.95)');
-  bodyG.addColorStop(1.0, 'rgba(255, 248, 220, 1.0)');
-  x.fillStyle = bodyG;
-  x.beginPath();
-  x.moveTo(46, 58);
-  x.quadraticCurveTo(64, 48, 82, 58);
-  x.quadraticCurveTo(85, 86, 76, 110);
-  x.quadraticCurveTo(64, 115, 52, 110);
-  x.quadraticCurveTo(43, 86, 46, 58);
-  x.closePath();
-  x.fill();
-  window.__lanternTex = new T.CanvasTexture(c);
-  window.__lanternTex.colorSpace = T.SRGBColorSpace;
-  return window.__lanternTex;
-}
-function getHaloRingTex(innerHex, outerHex) {
+function getNebulaGlowTex(c1, c2) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   const x = c.getContext('2d');
-  const rg = x.createRadialGradient(128, 128, 56, 128, 128, 124);
-  rg.addColorStop(0.0, 'rgba(0,0,0,0)');
-  rg.addColorStop(0.55, innerHex);
-  rg.addColorStop(0.76, outerHex);
+  const rg = x.createRadialGradient(128, 128, 0, 128, 128, 124);
+  rg.addColorStop(0.0, 'rgba(255,250,235,0.52)');
+  rg.addColorStop(0.28, c1);
+  rg.addColorStop(0.62, c2);
   rg.addColorStop(1.0, 'rgba(0,0,0,0)');
   x.fillStyle = rg; x.fillRect(0, 0, 256, 256);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
 
+const NEBULA_PALETTES = [
+  ['rgba(110, 245, 210, 0.28)', 'rgba(85, 165, 255, 0.12)'],  // 极光翡翠青 + 冰蓝
+  ['rgba(255, 212, 138, 0.30)', 'rgba(255, 140, 110, 0.11)'], // 香槟暖金 + 蜜桃橙
+  ['rgba(175, 145, 255, 0.26)', 'rgba(95, 220, 245, 0.11)'],  // 极光紫 + 青蓝
+  ['rgba(255, 155, 195, 0.26)', 'rgba(255, 220, 150, 0.10)']  // 玫瑰粉 + 浅金
+];
+
 let lastFwTime = 0;
-window.launchFirework = (wx, wy, wz) => {
+window.launchFirework = () => {
   const now = performance.now();
-  if (now - lastFwTime < 220 && fireworks.length > 6) return;
+  if (now - lastFwTime < 180 && fireworks.length > 6) return;
   if (fireworks.length >= 8) {
     const old = fireworks.shift();
     disposeFirework(old);
   }
   lastFwTime = now;
-  const cx = wx !== undefined ? wx : (Math.random() - 0.5) * 12;
-  const cy = wy !== undefined ? wy : 4.0 + Math.random() * 4.5;
-  const cz = wz !== undefined ? wz : -2.0 + Math.random() * 2.5;
 
-  if (!window.__ringGoldTex) window.__ringGoldTex = getHaloRingTex('rgba(255, 224, 152, 0.55)', 'rgba(110, 238, 212, 0.22)');
+  // 每次都在极光夜空随机位置绽放（自动错开左右与高低，不死板居中）
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const cx = side * (3.2 + Math.random() * 8.5);
+  const cy = 3.6 + Math.random() * 5.8;
+  const cz = -4.5 + Math.random() * 2.5;
 
-  // 1) 柔和极光扩散光环（中心点亮）
-  const ringMat = new T.SpriteMaterial({ map: window.__ringGoldTex, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const ring = new T.Sprite(ringMat);
-  ring.position.set(cx, cy, cz);
-  ring.scale.set(1.0, 1.0, 1);
-  scene.add(ring);
+  // 1) 柔和双色极光星云散景（电影镜头光晕感，缓慢舒展消散）
+  const pal = NEBULA_PALETTES[Math.floor(Math.random() * NEBULA_PALETTES.length)];
+  const gMat = new T.SpriteMaterial({
+    map: getNebulaGlowTex(pal[0], pal[1]),
+    transparent: true, opacity: 0,
+    blending: T.AdditiveBlending, depthWrite: false, toneMapped: false
+  });
+  const glow = new T.Sprite(gMat);
+  glow.position.set(cx, cy, cz - 1.2);
+  glow.scale.set(2.4, 2.0, 1);
+  scene.add(glow);
 
-  // 2) 2 道丝滑长尾极光流星斜划夜空
+  // 2) 3 道错落有致的纤细极光流星斜划夜空（随机角度与位置）
   const meteors = [];
-  const mCount = LITE ? 1 : 2;
+  const mCount = LITE ? 2 : 3;
+  const baseAngle = -2.68 + (Math.random() - 0.5) * 0.34;
   for (let i = 0; i < mCount; i++) {
+    const ang = baseAngle + (Math.random() - 0.5) * 0.14;
     const mat = new T.SpriteMaterial({
       map: getMeteorTex(),
-      transparent: true,
-      opacity: 0.0,
-      rotation: -2.62 + (Math.random() - 0.5) * 0.18, // 从右上向左下优雅划过
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false
+      transparent: true, opacity: 0,
+      rotation: ang,
+      blending: T.AdditiveBlending, depthWrite: false, toneMapped: false
     });
     const sp = new T.Sprite(mat);
-    const sx = cx + 7 + i * 4.5 + Math.random() * 3.0;
-    const sy = cy + 4.2 + i * 1.4 + Math.random() * 2.0;
-    sp.position.set(sx, sy, -3.5 - i * 1.2);
-    const len = 7.5 + Math.random() * 3.5;
-    sp.scale.set(len, len * 0.125, 1);
+    const sx = cx + 6 + Math.random() * 8 - (i * 2.2);
+    const sy = cy + 3.2 + Math.random() * 4.0;
+    sp.position.set(sx, sy, -3.0 - i * 0.9);
+    const len = 6.2 + Math.random() * 4.5;
+    sp.scale.set(len, len * 0.088, 1);
     scene.add(sp);
-    meteors.push({ sp, vx: -15.5 - Math.random() * 4.0, vy: -8.2 - Math.random() * 2.4, delay: i * 0.22 });
-  }
-
-  // 3) 2 盏暖金祈愿天灯缓缓升起
-  const lanterns = [];
-  for (let i = 0; i < 2; i++) {
-    const mat = new T.SpriteMaterial({
-      map: getLanternTex(),
-      transparent: true,
-      opacity: 0.0,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false
+    const spd = 15.5 + Math.random() * 6.5;
+    meteors.push({
+      sp,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      delay: i * 0.16 + Math.random() * 0.12
     });
-    const sp = new T.Sprite(mat);
-    const lx = cx * 0.55 + (i === 0 ? -1.4 : 1.4) + (Math.random() - 0.5) * 2.8;
-    const ly = -2.2 + Math.random() * 1.6;
-    const lz = -1.2 + Math.random() * 3.0;
-    sp.position.set(lx, ly, lz);
-    const s = 1.05 + Math.random() * 0.45;
-    sp.scale.set(s, s * 1.25, 1);
-    scene.add(sp);
-    lanterns.push({ sp, baseX: lx, vy: 1.55 + Math.random() * 0.65, sway: Math.random() * TAU, swayAmp: 0.45 + Math.random() * 0.4, delay: i * 0.18 });
   }
 
-  fireworks.push({ type: 'aurora-wish', ring, meteors, lanterns, life: 0, maxLife: 4.8 });
+  fireworks.push({ type: 'aurora-sky', glow, meteors, life: 0, maxLife: 2.8 });
 };
 function disposeFirework(fx) {
   if (!fx) return;
-  if (fx.ring) { scene.remove(fx.ring); fx.ring.material.dispose(); }
+  if (fx.glow) { scene.remove(fx.glow); fx.glow.material.map?.dispose(); fx.glow.material.dispose(); }
   if (fx.meteors) fx.meteors.forEach(m => { scene.remove(m.sp); m.sp.material.dispose(); });
-  if (fx.lanterns) fx.lanterns.forEach(l => { scene.remove(l.sp); l.sp.material.dispose(); });
 }
 
 /* ============ 4. 场景、状态与 3D 相册（IndexedDB 持久化） ============ */
@@ -1682,28 +1648,18 @@ function processGestures(lm, now) {
     det = 'TREE'; latestGestureLabel = '✊ 握拳 · 聚合成树';
     prevIdxY = null; idxDownAcc = 0;
   } else if (ext[0] && !ext[1] && !ext[2] && !ext[3]) {
-    // ☝ 食指向下滑动：触发一段时间的漫天大雪（6秒后自动恢复轻雪）
-    const iy = lm[8].y;
-    if (prevIdxY !== null) {
-      const idy = iy - prevIdxY; // 向下滑动时 y 增大
-      if (idy > 0.008) idxDownAcc += idy;
-      else idxDownAcc *= 0.85;
-      if (idxDownAcc > 0.14 && now - lastSnowBurst > 900) {
-        snowBurstUntil = now + 6000;
-        lastSnowBurst = now;
-        idxDownAcc = 0;
-        showToast('❄️ 食指下滑 · 漫天降雪 6 秒');
-      }
-    }
-    prevIdxY = iy;
-    latestGestureLabel = now < snowBurstUntil ? '❄️ 降雪中…' : '☝ 食指向下滑动下雪';
+    // ☝ 竖起食指稳稳指天：直接召唤漫天飘雪（放下手后继续飘雪 6 秒渐隐停雪）
+    if (now - lastSnowBurst > 1200) showToast('❄️ 食指指天 · 召唤漫天雪花');
+    snowBurstUntil = now + 6000;
+    lastSnowBurst = now;
+    latestGestureLabel = '❄️ 竖起食指 · 召唤降雪中';
     spawnFingerSnow(fx, fy, 4);
   } else if (ext[0] && ext[1] && !ext[2] && !ext[3]) {
     prevIdxY = null; idxDownAcc = 0;
-    // ✌ 比耶 / 剪刀手：空中放璀璨烟花！
-    latestGestureLabel = '✌ 比耶 · 流星天灯';
-    if (now - lastGestureFw > 720) {
-      window.launchFirework(fx, Math.max(1.5, fy + 1.5), 1.5);
+    // ✌ 比耶 / 剪刀手：随机夜空位置划过极光流星 + 柔雾星云光晕
+    latestGestureLabel = '✌ 比耶 · 极光流星';
+    if (now - lastGestureFw > 780) {
+      window.launchFirework();
       lastGestureFw = now;
     }
   } else {
@@ -1844,9 +1800,8 @@ async function init() {
   addEventListener('pointerup', endPtr);
   addEventListener('pointercancel', endPtr);
   box.addEventListener('wheel', e => { camera.position.z = Math.max(13, Math.min(38, camera.position.z + e.deltaY * 0.015)); }, { passive: true });
-  box.addEventListener('dblclick', e => {
-    const wx = ((e.clientX / innerWidth) - 0.5) * 18, wy = (0.5 - (e.clientY / innerHeight)) * 12 + 1.5;
-    window.launchFirework(wx, wy, 1.5);
+  box.addEventListener('dblclick', () => {
+    window.launchFirework();
   });
 
   // 标题支持拖拽移动
@@ -2004,15 +1959,17 @@ function animate() {
   }
   fingerSnowPoints.geometry.attributes.position.needsUpdate = true;
 
-  // 极光流星 + 柔光涟漪环 + 暖金祈愿天灯更新
+  // 随机位置极光流星雨 + 柔雾星云光晕更新
   for (let i = fireworks.length - 1; i >= 0; i--) {
     const fx = fireworks[i]; fx.life += dt;
-    if (fx.ring) {
-      const rt = Math.min(1, fx.life / 1.45);
-      const ease = 1 - Math.pow(1 - rt, 3);
-      const sc = 0.8 + ease * 8.2;
-      fx.ring.scale.set(sc, sc, 1);
-      fx.ring.material.opacity = rt < 1 ? Math.pow(1 - rt, 1.8) * 0.85 : 0;
+    if (fx.glow) {
+      const gt = Math.min(1, fx.life / 2.2);
+      const ease = 1 - Math.pow(1 - gt, 2.5);
+      const sx = 2.4 + ease * 9.5, sy = 2.0 + ease * 6.8;
+      fx.glow.scale.set(sx, sy, 1);
+      const fadeIn = Math.min(1, fx.life / 0.35);
+      const fadeOut = Math.max(0, Math.pow(1 - gt, 1.4));
+      fx.glow.material.opacity = fadeIn * fadeOut * 0.78;
     }
     if (fx.meteors) {
       fx.meteors.forEach(m => {
@@ -2020,21 +1977,9 @@ function animate() {
         if (lt <= 0) return;
         m.sp.position.x += m.vx * dt;
         m.sp.position.y += m.vy * dt;
-        const fadeIn = Math.min(1, lt / 0.14);
-        const fadeOut = Math.max(0, 1 - Math.max(0, lt - 0.55) / 0.75);
-        m.sp.material.opacity = fadeIn * fadeOut * 0.95;
-      });
-    }
-    if (fx.lanterns) {
-      fx.lanterns.forEach(l => {
-        const lt = fx.life - l.delay;
-        if (lt <= 0) return;
-        l.sp.position.y += l.vy * dt;
-        l.sp.position.x = l.baseX + Math.sin(lt * 1.3 + l.sway) * l.swayAmp;
-        const fadeIn = Math.min(1, lt / 0.55);
-        const fadeOut = Math.max(0, 1 - Math.max(0, lt - 2.6) / 1.8);
-        const breath = 0.88 + 0.12 * Math.sin(lt * 4.2 + l.sway);
-        l.sp.material.opacity = fadeIn * fadeOut * breath * 0.92;
+        const fadeIn = Math.min(1, lt / 0.10);
+        const fadeOut = Math.max(0, 1 - Math.max(0, lt - 0.42) / 0.72);
+        m.sp.material.opacity = fadeIn * fadeOut * 0.96;
       });
     }
     if (fx.life >= fx.maxLife) { disposeFirework(fx); fireworks.splice(i, 1); }
