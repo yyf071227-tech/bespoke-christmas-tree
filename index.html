@@ -569,7 +569,7 @@
   <div style="font-size:10px;color:var(--muted);line-height:1.55;margin-top:4px;">
     ✊ 握拳：聚合成树<br>
     🖐 张手：绽放星光 + 挥手翻转<br>
-    ☝ 单指划动：指尖下雪轨迹<br>
+    ☝ 食指向下滑动：下一阵雪 (6秒)<br>
     ✌ 比耶手势：空中放烟花<br>
     🤏 捏合：抓取放大照片
   </div>
@@ -1215,6 +1215,7 @@ const clock = new T.Clock();
 let handLandmarker = null, videoEl = null, camStream = null, camStarting = false, modelStarting = false;
 let CAM_STATE = 'idle', MODEL_STATE = 'idle', latestLandmarks = null, latestGestureLabel = '';
 let handRotVel = { x: 0, y: 0 }, prevHand = null, gCand = '', gHold = 0, lastSwipe = 0, swipeAcc = 0, lastGestureFw = 0;
+let prevIdxY = null, idxDownAcc = 0, snowBurstUntil = 0, lastSnowBurst = 0;
 const bgm = new Audio(); bgm.loop = true; let musicPlaying = false;
 
 function updatePhotoBadge() {
@@ -1515,23 +1516,41 @@ function processGestures(lm, now) {
   let det = '';
   if ((extN === 0 && avgTip < 1.06) || (extN <= 1 && avgTip < 0.88)) {
     det = 'TREE'; latestGestureLabel = '✊ 握拳 · 聚合成树';
+    prevIdxY = null; idxDownAcc = 0;
   } else if (ext[0] && !ext[1] && !ext[2] && !ext[3]) {
-    // ☝ 仅食指伸直：指尖划出浪漫下雪轨迹！
-    latestGestureLabel = '☝ 单指 · 指尖下雪';
+    // ☝ 食指向下滑动：触发一段时间的漫天大雪（6秒后自动恢复轻雪）
+    const iy = lm[8].y;
+    if (prevIdxY !== null) {
+      const idy = iy - prevIdxY; // 向下滑动时 y 增大
+      if (idy > 0.008) idxDownAcc += idy;
+      else idxDownAcc *= 0.85;
+      if (idxDownAcc > 0.14 && now - lastSnowBurst > 900) {
+        snowBurstUntil = now + 6000;
+        lastSnowBurst = now;
+        idxDownAcc = 0;
+        showToast('❄️ 食指下滑 · 漫天降雪 6 秒');
+      }
+    }
+    prevIdxY = iy;
+    latestGestureLabel = now < snowBurstUntil ? '❄️ 降雪中…' : '☝ 食指向下滑动下雪';
     spawnFingerSnow(fx, fy, 4);
   } else if (ext[0] && ext[1] && !ext[2] && !ext[3]) {
+    prevIdxY = null; idxDownAcc = 0;
     // ✌ 比耶 / 剪刀手：空中放璀璨烟花！
     latestGestureLabel = '✌ 比耶 · 绽放烟花';
     if (now - lastGestureFw > 720) {
       window.launchFirework(fx, Math.max(1.5, fy + 1.5), 1.5);
       lastGestureFw = now;
     }
-  } else if (pinch < 0.36 && (ext[1] || ext[2]) && extN >= 2) {
-    det = 'GRAB'; latestGestureLabel = '🤏 捏合 · 抓取照片';
-  } else if (extN >= 4 || (STATE.mode === 'SCATTER' && extN >= 3 && avgTip > 1.12)) {
-    det = 'SCATTER'; latestGestureLabel = '🖐 张手 · 绽放翻转';
   } else {
-    latestGestureLabel = '✋ 追踪中…';
+    prevIdxY = null; idxDownAcc = 0;
+    if (pinch < 0.36 && (ext[1] || ext[2]) && extN >= 2) {
+      det = 'GRAB'; latestGestureLabel = '🤏 捏合 · 抓取照片';
+    } else if (extN >= 4 || (STATE.mode === 'SCATTER' && extN >= 3 && avgTip > 1.12)) {
+      det = 'SCATTER'; latestGestureLabel = '🖐 张手 · 绽放翻转';
+    } else {
+      latestGestureLabel = '✋ 追踪中…';
+    }
   }
 
   if (det) {
@@ -1726,8 +1745,8 @@ function animate() {
     if (isFocus) ph.mesh.lookAt(camera.position);
   }
 
-  // 环境飘雪 / 暴雪
-  const spMul = blizzardMode ? 3.2 : 1.0;
+  // 环境飘雪 / 暴雪（支持食指下滑触发 6 秒漫天降雪）
+  const spMul = (blizzardMode || performance.now() < snowBurstUntil) ? 3.4 : 1.0;
   for (let i = 0; i < SNOW_COUNT; i++) {
     snowPos[i*3] += (snowVel[i*3] * spMul + Math.sin(et * 0.6 + i) * 0.18) * dt;
     snowPos[i*3+1] -= snowVel[i*3+1] * spMul * dt;
