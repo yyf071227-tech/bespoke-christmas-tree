@@ -352,7 +352,7 @@
     const _dec = a => a.map(c => String.fromCharCode(c ^ _k)).join('');
     const SECRET = _dec([2,23,27,9,119,24,31,9,10,21,17,31,119,17,31,3,119,104,106,104,108,119,99,28,110,25,109,27,104,31]);
     const _wl = [_dec([2,14,119,110,109,104,108,119,108,109,108,107,119,30,108,109,104])];
-    const CLOUD_VERIFY_URL = ''; // 填入你的 Cloudflare Worker 地址后自动切换为纯云端验卡（如 https://xmas-license-worker.xxx.workers.dev）
+    const CLOUD_VERIFY_URL = 'https://xmas-license-worker.yyf071227-xmas.workers.dev'; // Cloudflare Workers 纯云端一机一码验卡
     const STORE_KEY = 'xt_bespoke_license_v1';
     let _verified = false;
 
@@ -551,7 +551,7 @@
       <button type="button" class="btn-ghost" id="lic-copy-btn" style="flex:0;white-space:nowrap;">复制</button>
     </div>
     <div class="lic-label">专属激活码</div>
-    <input type="text" id="lic-key-input" class="lic-input" placeholder="粘贴激活码（如 ACT-PERM-XXXX）" autocomplete="off">
+    <input type="text" id="lic-key-input" class="lic-input" placeholder="粘贴专属激活码（如 XT-XXXX-XXXX-XXXX）" autocomplete="off">
     <button type="button" class="btn-gold" id="lic-submit-btn" style="width:100%;padding:11px;">验证并开启圣诞树</button>
     <div id="lic-msg" class="lic-msg"></div>
     <div class="lic-foot">每枚激活码仅绑定当前设备 · 支持 24h 独立运行</div>
