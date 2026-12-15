@@ -544,7 +544,7 @@
   </div>
   <div class="dr-row">
     <button class="dr-btn" onclick="window.launchFirework()">🌠 极光流星 (F)</button>
-    <button class="dr-btn" onclick="window.toggleBlizzard()">❄️ 暴雪 (W)</button>
+    <button class="dr-btn" onclick="window.toggleBlizzard()">❄️ 下雪 (W)</button>
   </div>
   <div class="dr-sec">祝福语与排版</div>
   <input id="input-line1" class="dr-input" placeholder="第一行（如 Merry）" oninput="updateTextConfig()">
@@ -1156,7 +1156,7 @@ function initSnowAndFloor(scene) {
   dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(0.5, 'rgba(230,245,255,0.65)'); dg.addColorStop(1, 'rgba(255,255,255,0)');
   dx.fillStyle = dg; dx.fillRect(0,0,32,32);
   window.__softDot = new T.CanvasTexture(dotC);
-  snowPoints = new T.Points(sGeo, new T.PointsMaterial({ map: window.__softDot, size: 0.24, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+  snowPoints = new T.Points(sGeo, new T.PointsMaterial({ map: window.__softDot, size: LITE ? 0.78 : 0.62, color: 0xf4fbff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
   snowPoints.visible = false;
   scene.add(snowPoints);
 
@@ -1164,7 +1164,7 @@ function initSnowAndFloor(scene) {
   const fPos = new Float32Array(FSNOW_MAX * 3);
   for (let i = 0; i < FSNOW_MAX; i++) { fPos[i*3+1] = -999; fingerSnowPool.push({ x:0, y:-999, z:0, vx:0, vy:0, life:0 }); }
   const fGeo = new T.BufferGeometry(); fGeo.setAttribute('position', new T.BufferAttribute(fPos, 3));
-  fingerSnowPoints = new T.Points(fGeo, new T.PointsMaterial({ map: window.__softDot, size: 0.42, color: 0xe6f7ff, transparent: true, opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending }));
+  fingerSnowPoints = new T.Points(fGeo, new T.PointsMaterial({ map: window.__softDot, size: LITE ? 0.92 : 0.78, color: 0xeaf8ff, transparent: true, opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
   scene.add(fingerSnowPoints);
 }
 
@@ -1637,24 +1637,26 @@ function processGestures(lm, now) {
   const pc = { x: (lm[0].x+lm[5].x+lm[9].x+lm[13].x+lm[17].x)/5, y: (lm[0].y+lm[5].y+lm[9].y+lm[13].y+lm[17].y)/5 };
   const ext = [[8,6],[12,10],[16,14],[20,18]].map(([t,p]) => d(lm[t], w) > d(lm[p], w) * 1.12);
   const extN = ext.filter(Boolean).length;
-  const avgTip = [8,12,16,20].reduce((s,i) => s + d(lm[i], pc), 0) / 4 / palm;
+  const d8 = d(lm[8], w), d12 = d(lm[12], w), d16 = d(lm[16], w), d20 = d(lm[20], w);
+  const avgTip = (d(lm[8], pc) + d(lm[12], pc) + d(lm[16], pc) + d(lm[20], pc)) / 4 / palm;
   const pinch = d(lm[4], lm[8]) / palm;
 
-  // 把指尖映射为 3D 世界坐标，用于「单指下雪」和「比耶放烟花」
+  // 把指尖映射为 3D 世界坐标，用于指尖雪花轨迹
   const fx = -(lm[8].x - 0.5) * 20, fy = -(lm[8].y - 0.5) * 13 + 1.5;
 
+  // 独立几何判定「竖起食指」与「比耶」，放在握拳之前避免因其他手指握紧拉低 avgTip 导致误判
+  const isIndexOnly = d8 > d(lm[6], w) * 1.14 && d8 > d12 * 1.20 && d8 > d16 * 1.22 && d8 > d20 * 1.18 && d8 > palm * 1.32;
+  const isPeace = ext[0] && ext[1] && !ext[2] && !ext[3] && d12 > d16 * 1.18;
+
   let det = '';
-  if ((extN === 0 && avgTip < 1.06) || (extN <= 1 && avgTip < 0.88)) {
-    det = 'TREE'; latestGestureLabel = '✊ 握拳 · 聚合成树';
-    prevIdxY = null; idxDownAcc = 0;
-  } else if (ext[0] && !ext[1] && !ext[2] && !ext[3]) {
-    // ☝ 竖起食指稳稳指天：直接召唤漫天飘雪（放下手后继续飘雪 6 秒渐隐停雪）
-    if (now - lastSnowBurst > 1200) showToast('❄️ 食指指天 · 召唤漫天雪花');
+  if (isIndexOnly) {
+    // ☝ 竖起食指指天：立即召唤漫天雪花（放下手后继续飘雪 6 秒渐隐停雪）
+    if (now - lastSnowBurst > 1500) showToast('❄️ 召唤漫天雪花中…');
     snowBurstUntil = now + 6000;
     lastSnowBurst = now;
     latestGestureLabel = '❄️ 竖起食指 · 召唤降雪中';
     spawnFingerSnow(fx, fy, 4);
-  } else if (ext[0] && ext[1] && !ext[2] && !ext[3]) {
+  } else if (isPeace) {
     prevIdxY = null; idxDownAcc = 0;
     // ✌ 比耶 / 剪刀手：随机夜空位置划过极光流星 + 柔雾星云光晕
     latestGestureLabel = '✌ 比耶 · 极光流星';
@@ -1662,6 +1664,9 @@ function processGestures(lm, now) {
       window.launchFirework();
       lastGestureFw = now;
     }
+  } else if ((extN === 0 && avgTip < 1.06) || (extN <= 1 && avgTip < 0.88)) {
+    det = 'TREE'; latestGestureLabel = '✊ 握拳 · 聚合成树';
+    prevIdxY = null; idxDownAcc = 0;
   } else {
     prevIdxY = null; idxDownAcc = 0;
     if (pinch < 0.36 && (ext[1] || ext[2]) && extN >= 2) {
@@ -1934,11 +1939,11 @@ function animate() {
     window.__lastSnowHintTick = 0;
     refreshHint();
   }
-  const targetSnowOp = snowActive ? 0.9 : 0;
-  snowPoints.material.opacity += (targetSnowOp - snowPoints.material.opacity) * Math.min(1, dt * 3.2);
-  snowPoints.visible = snowPoints.material.opacity > 0.015;
+  const targetSnowOp = snowActive ? 0.95 : 0;
+  snowPoints.material.opacity += (targetSnowOp - snowPoints.material.opacity) * Math.min(1, dt * (snowActive ? 5.8 : 2.8));
+  snowPoints.visible = snowPoints.material.opacity > 0.01;
   if (snowPoints.visible) {
-    const spMul = 2.6;
+    const spMul = 3.2;
     for (let i = 0; i < SNOW_COUNT; i++) {
       snowPos[i*3] += (snowVel[i*3] * spMul + Math.sin(et * 0.6 + i) * 0.18) * dt;
       snowPos[i*3+1] -= snowVel[i*3+1] * spMul * dt;
