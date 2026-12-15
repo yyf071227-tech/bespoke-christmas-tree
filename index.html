@@ -528,7 +528,7 @@
 <div id="right-dock">
   <button type="button" class="dock-btn" id="dock-diy" onclick="toggleDIY()"><span class="ico">🎚</span><span>圣诞布置</span></button>
   <button type="button" class="dock-btn" id="dock-photo" onclick="openPhotoManager()"><span class="ico">🖼</span><span id="dock-photo-txt">回忆相册</span></button>
-  <button type="button" class="dock-btn" id="dock-fw" onclick="window.launchFirework()"><span class="ico">🌠</span><span>极光流星</span></button>
+  <button type="button" class="dock-btn" id="dock-fw" onclick="window.launchFirework()"><span class="ico">🎆</span><span>放烟花</span></button>
   <button type="button" class="dock-btn" id="dock-snow" onclick="window.toggleBlizzard()"><span class="ico">❄️</span><span id="dock-snow-txt">下雪</span></button>
   <button type="button" class="dock-btn" id="dock-share" onclick="window.openShareModal()"><span class="ico">🎁</span><span>分享好友</span></button>
   <button type="button" class="dock-btn" id="dock-help" onclick="window.openGuideModal()"><span class="ico">❔</span><span>操作指南</span></button>
@@ -543,7 +543,7 @@
     <button class="dr-btn" onclick="setMode('SCATTER')">✨ 绽放星光</button>
   </div>
   <div class="dr-row">
-    <button class="dr-btn" onclick="window.launchFirework()">🌠 极光流星 (F)</button>
+    <button class="dr-btn" onclick="window.launchFirework()">🎆 花形烟花 (F)</button>
     <button class="dr-btn" onclick="window.toggleBlizzard()">❄️ 下雪 (W)</button>
   </div>
   <div class="dr-sec">祝福语与排版</div>
@@ -575,12 +575,12 @@
     ✊ 握拳：聚合成树<br>
     🖐 张手：绽放星光 + 挥手翻转<br>
     ☝ 竖起食指指天：召唤漫天雪花（放下 6 秒渐停）<br>
-    ✌ 比耶手势：随机极光流星雨 + 柔雾星云<br>
+    ✌ 比耶手势：随机绽放花形烟花<br>
     🤏 捏合：抓取放大照片
   </div>
 </div>
 
-<div id="bottom-bar">拖动旋转 · 滚轮缩放 · 双击放极光流星 · F流星 / W下雪 / 空格聚合 / Z绽放</div>
+<div id="bottom-bar">拖动旋转 · 滚轮缩放 · 双击放花形烟花 · F烟花 / W下雪 / 空格聚合 / Z绽放</div>
 <div id="gesture-hint">正在初始化极光圣诞树…</div>
 
 <div id="webcam-wrapper" class="camera-hidden">
@@ -613,7 +613,7 @@
         <strong>✊ 握紧拳头</strong>：聚合成茂密极光圣诞树<br>
         <strong>🖐 张开手掌</strong>：绽放成满天星光，左右/上下挥手 360° 翻转<br>
         <strong>☝ 竖起食指指天</strong>：直接召唤漫天飘雪（放下手后延续 6 秒渐隐停雪，无需费力下滑）<br>
-        <strong>✌ 比耶（剪刀手）</strong>：夜空随机位置划过纤细极光流星雨 + 双色柔雾星云光晕<br>
+        <strong>✌ 比耶（剪刀手）</strong>：夜空随机位置绽放 5/6/8 瓣双层花形星芒烟花<br>
         <strong>🤏 捏合手指</strong>：抓取放大一张照片（看照片时左右挥手切上下张）
       </p>
     </div>
@@ -621,7 +621,7 @@
       <h4>🖱 鼠标 / 触控 / 快捷键</h4>
       <p style="line-height:1.85;margin-bottom:0;color:#e6f0f5;">
         <strong>拖动画面</strong>：旋转视角 · <strong>滚轮/双指</strong>：缩放<br>
-        <strong>双击屏幕 / F 键</strong>：随机极光流星 · <strong>W 键</strong>：开/关常驻降雪<br>
+        <strong>双击屏幕 / F 键</strong>：随机花形烟花 · <strong>W 键</strong>：开/关常驻降雪<br>
         <strong>空格键</strong>：聚合圣诞树 · <strong>Z 键</strong>：绽放星光 · <strong>X 键</strong>：抓照片 · <strong>Esc</strong>：关闭弹窗
       </p>
     </div>
@@ -1189,118 +1189,175 @@ window.toggleBlizzard = () => {
   showToast(blizzardMode ? '❄️ 已开启漫天降雪' : '✨ 已停止降雪');
 };
 
-// 高级北欧极光夜空特效（随机位置：纤细长尾流星雨 + 通透双色柔雾星云散景，零散碎颗粒、零生硬贴图圈）
-function getMeteorTex() {
-  if (window.__meteorTex2) return window.__meteorTex2;
-  const c = document.createElement('canvas'); c.width = 512; c.height = 48;
-  const x = c.getContext('2d');
-  // 极细优雅的流星尾迹
-  const lg = x.createLinearGradient(0, 24, 488, 24);
-  lg.addColorStop(0.0, 'rgba(130, 225, 255, 0)');
-  lg.addColorStop(0.55, 'rgba(120, 240, 218, 0.24)');
-  lg.addColorStop(0.86, 'rgba(255, 232, 184, 0.78)');
-  lg.addColorStop(1.0, 'rgba(255, 255, 255, 1.0)');
-  x.fillStyle = lg;
-  x.beginPath();
-  x.moveTo(0, 24);
-  x.quadraticCurveTo(380, 19, 486, 21.5);
-  x.lineTo(486, 26.5);
-  x.quadraticCurveTo(380, 29, 0, 24);
-  x.closePath();
-  x.fill();
-  // 头部星芯柔光
-  const rg = x.createRadialGradient(486, 24, 0.5, 486, 24, 18);
-  rg.addColorStop(0.0, 'rgba(255,255,255,1)');
-  rg.addColorStop(0.32, 'rgba(255,238,198,0.68)');
-  rg.addColorStop(0.7, 'rgba(130,235,255,0.16)');
-  rg.addColorStop(1.0, 'rgba(0,0,0,0)');
-  x.fillStyle = rg;
-  x.beginPath(); x.arc(486, 24, 18, 0, TAU); x.fill();
-  window.__meteorTex2 = new T.CanvasTexture(c);
-  window.__meteorTex2.colorSpace = T.SRGBColorSpace;
-  return window.__meteorTex2;
-}
-function getNebulaGlowTex(c1, c2) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  const x = c.getContext('2d');
-  const rg = x.createRadialGradient(128, 128, 0, 128, 128, 124);
-  rg.addColorStop(0.0, 'rgba(255,250,235,0.52)');
-  rg.addColorStop(0.28, c1);
-  rg.addColorStop(0.62, c2);
-  rg.addColorStop(1.0, 'rgba(0,0,0,0)');
-  x.fillStyle = rg; x.fillRect(0, 0, 256, 256);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
-}
-
-const NEBULA_PALETTES = [
-  ['rgba(110, 245, 210, 0.28)', 'rgba(85, 165, 255, 0.12)'],  // 极光翡翠青 + 冰蓝
-  ['rgba(255, 212, 138, 0.30)', 'rgba(255, 140, 110, 0.11)'], // 香槟暖金 + 蜜桃橙
-  ['rgba(175, 145, 255, 0.26)', 'rgba(95, 220, 245, 0.11)'],  // 极光紫 + 青蓝
-  ['rgba(255, 155, 195, 0.26)', 'rgba(255, 220, 150, 0.10)']  // 玫瑰粉 + 浅金
+// 3D 花形绽放极光烟花（5/6/8瓣双层花形轮廓 + 同款 GLSL 锐利星芒 + 渐变花瓣流光拉丝 + 全屏随机位置）
+const FW_FLORAL_PALETTES = [
+  [0xffd58a, 0xff8e9e, 0xfff5dc], // 香槟金 + 樱花粉 + 星白
+  [0x6bf5d2, 0x5ccbff, 0xe8fffb], // 极光翡翠青 + 冰蓝 + 冰白
+  [0xffa6c9, 0xffe099, 0xfff4f8], // 玫瑰粉 + 浅金 + 柔白
+  [0xc7a8ff, 0x73e2ff, 0xfff2d6]  // 极光紫 + 冰青 + 暖白
 ];
+const fwStarVert = `
+  attribute vec3 aColor;
+  attribute float aSize;
+  uniform float uPixels, uOpacity;
+  varying vec3 vColor;
+  varying float vOp;
+  void main() {
+    vColor = aColor;
+    vOp = uOpacity;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = clamp(aSize * uPixels * 32.0 / max(1.0, -mv.z), 1.0, 56.0);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+const fwStarFrag = `
+  varying vec3 vColor;
+  varying float vOp;
+  void main() {
+    vec2 p = gl_PointCoord * 2.0 - 1.0;
+    float r = length(p);
+    float core = exp(-r * r * 38.0);
+    float halo = exp(-r * r * 8.5) * (1.0 - smoothstep(0.55, 1.0, r));
+    float glint = exp(-abs(p.x) * 28.0 - abs(p.y) * 5.0) + exp(-abs(p.y) * 28.0 - abs(p.x) * 5.0);
+    float b = halo * 0.58 + core * 0.92 + glint * 0.48;
+    if (b < 0.015) discard;
+    gl_FragColor = vec4(vColor * (0.9 + core * 0.55), b * vOp);
+    #include <colorspace_fragment>
+  }
+`;
 
-let lastFwTime = 0;
+let lastFwTime = 0, lastFwX = 0;
 window.launchFirework = () => {
   const now = performance.now();
-  if (now - lastFwTime < 180 && fireworks.length > 6) return;
-  if (fireworks.length >= 8) {
+  if (now - lastFwTime < 160 && fireworks.length > 6) return;
+  if (fireworks.length >= 7) {
     const old = fireworks.shift();
     disposeFirework(old);
   }
   lastFwTime = now;
 
-  // 每次都在极光夜空随机位置绽放（自动错开左右与高低，不死板居中）
-  const side = Math.random() < 0.5 ? -1 : 1;
-  const cx = side * (3.2 + Math.random() * 8.5);
-  const cy = 3.6 + Math.random() * 5.8;
-  const cz = -4.5 + Math.random() * 2.5;
+  // 全屏上半夜空真正随机位置（保证与上一朵水平拉开距离）
+  let cx = (Math.random() * 2 - 1) * 11.5;
+  if (Math.abs(cx - lastFwX) < 4.5) cx = cx > 0 ? cx - 6.5 : cx + 6.5;
+  cx = Math.max(-12, Math.min(12, cx));
+  lastFwX = cx;
+  const cy = 2.8 + Math.random() * 6.2;
+  const cz = -3.8 + Math.random() * 2.6;
 
-  // 1) 柔和双色极光星云散景（电影镜头光晕感，缓慢舒展消散）
-  const pal = NEBULA_PALETTES[Math.floor(Math.random() * NEBULA_PALETTES.length)];
-  const gMat = new T.SpriteMaterial({
-    map: getNebulaGlowTex(pal[0], pal[1]),
-    transparent: true, opacity: 0,
-    blending: T.AdditiveBlending, depthWrite: false, toneMapped: false
-  });
-  const glow = new T.Sprite(gMat);
-  glow.position.set(cx, cy, cz - 1.2);
-  glow.scale.set(2.4, 2.0, 1);
-  scene.add(glow);
+  // 随机花型：5瓣 / 6瓣 / 8瓣 双层立体花朵
+  const petalChoices = [5, 6, 8];
+  const petals = petalChoices[Math.floor(Math.random() * petalChoices.length)];
+  const pal = FW_FLORAL_PALETTES[Math.floor(Math.random() * FW_FLORAL_PALETTES.length)];
+  const outerN = LITE ? 60 : 96;
+  const innerN = LITE ? 36 : 56;
+  const coreN = LITE ? 12 : 18;
+  const count = outerN + innerN + coreN;
+  const SEG = 6; // 每条花瓣丝轨拖尾段数
 
-  // 2) 3 道错落有致的纤细极光流星斜划夜空（随机角度与位置）
-  const meteors = [];
-  const mCount = LITE ? 2 : 3;
-  const baseAngle = -2.68 + (Math.random() - 0.5) * 0.34;
-  for (let i = 0; i < mCount; i++) {
-    const ang = baseAngle + (Math.random() - 0.5) * 0.14;
-    const mat = new T.SpriteMaterial({
-      map: getMeteorTex(),
-      transparent: true, opacity: 0,
-      rotation: ang,
-      blending: T.AdditiveBlending, depthWrite: false, toneMapped: false
-    });
-    const sp = new T.Sprite(mat);
-    const sx = cx + 6 + Math.random() * 8 - (i * 2.2);
-    const sy = cy + 3.2 + Math.random() * 4.0;
-    sp.position.set(sx, sy, -3.0 - i * 0.9);
-    const len = 6.2 + Math.random() * 4.5;
-    sp.scale.set(len, len * 0.088, 1);
-    scene.add(sp);
-    const spd = 15.5 + Math.random() * 6.5;
-    meteors.push({
-      sp,
-      vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd,
-      delay: i * 0.16 + Math.random() * 0.12
-    });
+  // 随机 3D 倾角，让每朵花朝向更灵动自然
+  const q = new T.Quaternion().setFromEuler(new T.Euler(
+    (Math.random() - 0.5) * 0.55,
+    (Math.random() - 0.5) * 0.65,
+    Math.random() * TAU
+  ));
+  const dir = new T.Vector3();
+
+  const hPos = new Float32Array(count * 3);
+  const hCol = new Float32Array(count * 3);
+  const hSize = new Float32Array(count);
+  const lPos = new Float32Array(count * SEG * 6);
+  const lCol = new Float32Array(count * SEG * 6);
+  const hist = new Float32Array(count * (SEG + 1) * 3);
+  const vel = new Float32Array(count * 3);
+
+  const cOuter = new T.Color(pal[0]);
+  const cInner = new T.Color(pal[1]);
+  const cCore = new T.Color(pal[2]);
+  const maxSpd = 5.4 + Math.random() * 2.2;
+
+  for (let i = 0; i < count; i++) {
+    const i3 = i * 3;
+    hPos[i3] = cx; hPos[i3+1] = cy; hPos[i3+2] = cz;
+    for (let s = 0; s <= SEG; s++) {
+      const hi = (i * (SEG + 1) + s) * 3;
+      hist[hi] = cx; hist[hi+1] = cy; hist[hi+2] = cz;
+    }
+
+    let col = cOuter, sz = 4.2, spd = maxSpd;
+    if (i < outerN) {
+      // 外层主花瓣轮廓：|sin(petals * θ / 2)|^0.78 形成饱满对称花瓣
+      const th = (i / outerN) * TAU;
+      const lobe = Math.pow(Math.abs(Math.sin(petals * th * 0.5)), 0.78);
+      const rShape = 0.28 + 0.72 * lobe;
+      spd = maxSpd * rShape * (0.95 + Math.random() * 0.10);
+      dir.set(Math.cos(th), Math.sin(th), (Math.random() - 0.5) * 0.16).applyQuaternion(q);
+      col = lobe > 0.72 ? cOuter : cInner;
+      sz = 4.2 + lobe * 4.6;
+    } else if (i < outerN + innerN) {
+      // 内层副花瓣：错开半个花瓣角，层层绽放
+      const idx = i - outerN;
+      const th = (idx / innerN) * TAU + Math.PI / petals;
+      const lobe = Math.pow(Math.abs(Math.sin(petals * th * 0.5)), 0.82);
+      const rShape = 0.24 + 0.76 * lobe;
+      spd = maxSpd * 0.58 * rShape * (0.94 + Math.random() * 0.12);
+      dir.set(Math.cos(th), Math.sin(th), (Math.random() - 0.5) * 0.18).applyQuaternion(q);
+      col = cInner;
+      sz = 3.8 + lobe * 3.4;
+    } else {
+      // 花芯璀璨星芒
+      const idx = i - outerN - innerN;
+      const th = (idx / coreN) * TAU + Math.random() * 0.2;
+      spd = maxSpd * (0.14 + Math.random() * 0.16);
+      dir.set(Math.cos(th), Math.sin(th), (Math.random() - 0.5) * 0.25).applyQuaternion(q);
+      col = cCore;
+      sz = 7.2 + Math.random() * 2.5;
+    }
+
+    vel[i3] = dir.x * spd;
+    vel[i3+1] = dir.y * spd;
+    vel[i3+2] = dir.z * spd;
+    hCol[i3] = col.r * 1.25; hCol[i3+1] = col.g * 1.25; hCol[i3+2] = col.b * 1.25;
+    hSize[i] = sz;
+
+    for (let s = 0; s < SEG; s++) {
+      const li = (i * SEG + s) * 6;
+      const a0 = Math.pow(1 - s / SEG, 1.35) * 0.92;
+      const a1 = Math.pow(1 - (s + 1) / SEG, 1.35) * 0.82;
+      lCol[li] = col.r * a0; lCol[li+1] = col.g * a0; lCol[li+2] = col.b * a0;
+      lCol[li+3] = cInner.r * a1 * 0.5; lCol[li+4] = cInner.g * a1 * 0.5; lCol[li+5] = cInner.b * a1 * 0.5;
+    }
   }
 
-  fireworks.push({ type: 'aurora-sky', glow, meteors, life: 0, maxLife: 2.8 });
+  const hGeo = new T.BufferGeometry();
+  hGeo.setAttribute('position', new T.BufferAttribute(hPos, 3));
+  hGeo.setAttribute('aColor', new T.BufferAttribute(hCol, 3));
+  hGeo.setAttribute('aSize', new T.BufferAttribute(hSize, 1));
+  const hMat = new T.ShaderMaterial({
+    uniforms: { uPixels: { value: Math.min(devicePixelRatio || 1, 1.5) }, uOpacity: { value: 1.0 } },
+    vertexShader: fwStarVert, fragmentShader: fwStarFrag,
+    transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false
+  });
+  const pts = new T.Points(hGeo, hMat);
+  pts.frustumCulled = false;
+  scene.add(pts);
+
+  const lGeo = new T.BufferGeometry();
+  lGeo.setAttribute('position', new T.BufferAttribute(lPos, 3));
+  lGeo.setAttribute('color', new T.BufferAttribute(lCol, 3));
+  const lMat = new T.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.95,
+    blending: T.AdditiveBlending, depthWrite: false, toneMapped: false
+  });
+  const lines = new T.LineSegments(lGeo, lMat);
+  lines.frustumCulled = false;
+  scene.add(lines);
+
+  fireworks.push({ type: 'floral', pts, lines, hist, vel, count, seg: SEG, life: 0, maxLife: 2.3 });
 };
 function disposeFirework(fx) {
   if (!fx) return;
-  if (fx.glow) { scene.remove(fx.glow); fx.glow.material.map?.dispose(); fx.glow.material.dispose(); }
-  if (fx.meteors) fx.meteors.forEach(m => { scene.remove(m.sp); m.sp.material.dispose(); });
+  if (fx.pts) { scene.remove(fx.pts); fx.pts.geometry.dispose(); fx.pts.material.dispose(); }
+  if (fx.lines) { scene.remove(fx.lines); fx.lines.geometry.dispose(); fx.lines.material.dispose(); }
 }
 
 /* ============ 4. 场景、状态与 3D 相册（IndexedDB 持久化） ============ */
@@ -1659,7 +1716,7 @@ function processGestures(lm, now) {
   } else if (isPeace) {
     prevIdxY = null; idxDownAcc = 0;
     // ✌ 比耶 / 剪刀手：随机夜空位置划过极光流星 + 柔雾星云光晕
-    latestGestureLabel = '✌ 比耶 · 极光流星';
+    latestGestureLabel = '✌ 比耶 · 花形烟花';
     if (now - lastGestureFw > 780) {
       window.launchFirework();
       lastGestureFw = now;
@@ -1964,29 +2021,45 @@ function animate() {
   }
   fingerSnowPoints.geometry.attributes.position.needsUpdate = true;
 
-  // 随机位置极光流星雨 + 柔雾星云光晕更新
+  // 3D 花形绽放极光烟花更新
   for (let i = fireworks.length - 1; i >= 0; i--) {
     const fx = fireworks[i]; fx.life += dt;
-    if (fx.glow) {
-      const gt = Math.min(1, fx.life / 2.2);
-      const ease = 1 - Math.pow(1 - gt, 2.5);
-      const sx = 2.4 + ease * 9.5, sy = 2.0 + ease * 6.8;
-      fx.glow.scale.set(sx, sy, 1);
-      const fadeIn = Math.min(1, fx.life / 0.35);
-      const fadeOut = Math.max(0, Math.pow(1 - gt, 1.4));
-      fx.glow.material.opacity = fadeIn * fadeOut * 0.78;
+    const t = fx.life / fx.maxLife;
+    const hArr = fx.pts.geometry.attributes.position.array;
+    const lArr = fx.lines.geometry.attributes.position.array;
+    const hist = fx.hist, vel = fx.vel, SEG = fx.seg;
+    // 前期迅速撑开花朵轮廓，中后期轻缓舒展微垂，保持花形清晰不变形
+    const drag = Math.pow(t < 0.35 ? 0.36 : 0.14, dt);
+    const grav = t < 0.45 ? 0.55 : 1.75;
+    for (let p = 0; p < fx.count; p++) {
+      const p3 = p * 3;
+      const baseH = p * (SEG + 1) * 3;
+      for (let s = SEG; s > 0; s--) {
+        const cur = baseH + s * 3, prv = cur - 3;
+        hist[cur] = hist[prv]; hist[cur+1] = hist[prv+1]; hist[cur+2] = hist[prv+2];
+      }
+      vel[p3] *= drag;
+      vel[p3+1] = vel[p3+1] * drag - grav * dt;
+      vel[p3+2] *= drag;
+      hArr[p3] += vel[p3] * dt;
+      hArr[p3+1] += vel[p3+1] * dt;
+      hArr[p3+2] += vel[p3+2] * dt;
+      hist[baseH] = hArr[p3]; hist[baseH+1] = hArr[p3+1]; hist[baseH+2] = hArr[p3+2];
+
+      const baseL = p * SEG * 6;
+      for (let s = 0; s < SEG; s++) {
+        const a = baseH + s * 3, b = a + 3, li = baseL + s * 6;
+        lArr[li] = hist[a]; lArr[li+1] = hist[a+1]; lArr[li+2] = hist[a+2];
+        lArr[li+3] = hist[b]; lArr[li+4] = hist[b+1]; lArr[li+5] = hist[b+2];
+      }
     }
-    if (fx.meteors) {
-      fx.meteors.forEach(m => {
-        const lt = fx.life - m.delay;
-        if (lt <= 0) return;
-        m.sp.position.x += m.vx * dt;
-        m.sp.position.y += m.vy * dt;
-        const fadeIn = Math.min(1, lt / 0.10);
-        const fadeOut = Math.max(0, 1 - Math.max(0, lt - 0.42) / 0.72);
-        m.sp.material.opacity = fadeIn * fadeOut * 0.96;
-      });
-    }
+    fx.pts.geometry.attributes.position.needsUpdate = true;
+    fx.lines.geometry.attributes.position.needsUpdate = true;
+    const fade = Math.max(0, Math.pow(1 - t, 1.35));
+    const twinkle = t > 0.58 ? (0.78 + 0.22 * Math.sin(fx.life * 30)) : 1.0;
+    fx.pts.material.uniforms.uPixels.value = px;
+    fx.pts.material.uniforms.uOpacity.value = fade * twinkle;
+    fx.lines.material.opacity = Math.max(0, Math.pow(1 - t, 1.2)) * 0.94;
     if (fx.life >= fx.maxLife) { disposeFirework(fx); fireworks.splice(i, 1); }
   }
 
