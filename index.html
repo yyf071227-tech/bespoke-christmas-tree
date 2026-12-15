@@ -417,7 +417,8 @@
     }
     async function verifyLicense(deviceCode, rawKey) {
       const key = (rawKey || '').trim().toUpperCase();
-      if (CLOUD_VERIFY_URL) {
+      // 云端卡密（XT-XXXX-XXXX-XXXX）：走 Cloudflare Workers 核销、一码一机绑定与远程封禁
+      if (CLOUD_VERIFY_URL && key.startsWith('XT-')) {
         try {
           const resp = await fetch(CLOUD_VERIFY_URL.replace(/\/+$/, '') + '/api/verify', {
             method: 'POST',
@@ -428,11 +429,12 @@
           if (data && data.ok) return { ok: true, desc: data.desc || '已云端激活' };
           return { ok: false, reason: (data && data.reason) || '云端验证失败，请核对激活码' };
         } catch (_) {
-          return { ok: false, reason: '网络连接失败，无法完成云端验卡' };
+          return { ok: false, reason: '网络连接失败，无法连上云端验卡服务（请检查网络或联系客服）' };
         }
       }
+      // 离线一机一码（ACT-XXX-XXXX）：兼容桌面发卡器签出的激活码（国内无代理秒验兜底）
       const parts = key.split('-');
-      if (parts.length !== 3 || parts[0] !== 'ACT') return { ok: false, reason: '激活码格式错误（应为 ACT-XXX-XXXX）' };
+      if (parts.length !== 3 || parts[0] !== 'ACT') return { ok: false, reason: '激活码格式错误（应为 XT-XXXX-XXXX-XXXX 或 ACT-XXX-XXXX）' };
       const expTag = parts[1], sig = parts[2];
       const expected = await hmacSig12(deviceCode + '|' + expTag);
       if (sig !== expected) return { ok: false, reason: '激活码无效或与当前设备不匹配' };
