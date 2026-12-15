@@ -321,6 +321,80 @@
   .lic-msg { min-height: 18px; font-size: 12px; color: #ff949a; margin-top: 10px; }
   .lic-foot { margin-top: 14px; font-size: 10px; letter-spacing: 0.10em; color: rgba(198, 220, 228, 0.48); }
 
+  /* 拆封礼物仪式感封面（对已激活用户与收到分享链接的好友展示，点击后拉开丝带+播音乐+进全屏） */
+  #gift-unbox {
+    position: fixed; inset: 0; z-index: 9850; display: none;
+    align-items: center; justify-content: center; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 42%, rgba(18, 66, 72, 0.46) 0%, rgba(5, 16, 28, 0.78) 62%, rgba(2, 8, 16, 0.90) 100%);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    transition: opacity 0.95s cubic-bezier(.22,1,.36,1), backdrop-filter 0.95s ease;
+  }
+  #gift-unbox.show { display: flex; }
+  #gift-unbox.opening { opacity: 0; pointer-events: none; }
+  .unbox-ribbon-h, .unbox-ribbon-v {
+    position: absolute; pointer-events: none;
+    transition: transform 0.95s cubic-bezier(.22,1,.36,1), opacity 0.75s ease;
+  }
+  .unbox-ribbon-h {
+    left: 0; right: 0; top: 50%; height: 22px; transform: translateY(-50%);
+    background: linear-gradient(180deg, rgba(255,236,184,0.14) 0%, rgba(245,204,122,0.52) 48%, rgba(184,132,52,0.34) 100%);
+    border-top: 1px solid rgba(255,244,210,0.45);
+    border-bottom: 1px solid rgba(255,230,170,0.28);
+    box-shadow: 0 0 32px rgba(245,208,132,0.26);
+  }
+  .unbox-ribbon-v {
+    top: 0; bottom: 0; left: 50%; width: 22px; transform: translateX(-50%);
+    background: linear-gradient(90deg, rgba(255,236,184,0.12) 0%, rgba(245,204,122,0.50) 48%, rgba(184,132,52,0.32) 100%);
+    border-left: 1px solid rgba(255,244,210,0.42);
+    border-right: 1px solid rgba(255,230,170,0.26);
+    box-shadow: 0 0 32px rgba(245,208,132,0.24);
+  }
+  #gift-unbox.opening .unbox-ribbon-h { transform: translateY(-50%) scaleX(1.6) scaleY(0.1); opacity: 0; }
+  #gift-unbox.opening .unbox-ribbon-v { transform: translateX(-50%) scaleY(1.6) scaleX(0.1); opacity: 0; }
+  .unbox-center {
+    position: relative; z-index: 2; text-align: center; padding: 20px;
+    transition: transform 0.85s cubic-bezier(.22,1,.36,1), opacity 0.65s ease;
+  }
+  #gift-unbox.opening .unbox-center { transform: scale(1.18); opacity: 0; }
+  .wax-seal {
+    width: 84px; height: 84px; border-radius: 50%; margin: 0 auto 22px; cursor: pointer;
+    background: radial-gradient(circle at 34% 30%, #ffeab6 0%, #d9a44b 52%, #8e5d1e 100%);
+    border: 2px solid rgba(255, 245, 214, 0.72);
+    box-shadow: 0 12px 42px rgba(245, 200, 110, 0.42), inset 0 2px 10px rgba(255,255,255,0.48), inset 0 -6px 14px rgba(80,45,8,0.45);
+    display: flex; align-items: center; justify-content: center;
+    color: #2b1d07; font-size: 32px;
+    animation: sealPulse 2.8s ease-in-out infinite;
+    transition: transform 0.25s ease;
+  }
+  .wax-seal:hover { transform: scale(1.08); }
+  @keyframes sealPulse {
+    0%, 100% { box-shadow: 0 12px 42px rgba(245,200,110,0.38), 0 0 0 0 rgba(245,210,147,0.36); }
+    50% { box-shadow: 0 16px 56px rgba(245,208,132,0.58), 0 0 0 18px rgba(245,210,147,0); }
+  }
+  .unbox-tag {
+    font-size: 10px; letter-spacing: 0.30em; color: rgba(215, 236, 238, 0.74);
+    margin-bottom: 8px;
+  }
+  .unbox-title {
+    font-family: 'Cormorant Garamond', Georgia, serif; font-size: clamp(34px, 6vw, 52px);
+    font-weight: 500; color: #fbf9f2; margin: 0 0 8px; letter-spacing: 0.03em;
+    text-shadow: 0 6px 28px rgba(0,0,0,0.5);
+  }
+  .unbox-title em { font-style: italic; color: var(--gold); text-shadow: 0 0 30px rgba(245,210,147,0.42); }
+  .unbox-sub {
+    font-size: 13px; color: rgba(226, 238, 244, 0.86); letter-spacing: 0.14em;
+    margin-bottom: 28px; text-shadow: 0 2px 12px rgba(0,0,0,0.6);
+  }
+  .unbox-btn {
+    padding: 13px 34px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(255, 236, 184, 0.65);
+    background: linear-gradient(135deg, rgba(248,226,160,0.94) 0%, rgba(201,151,51,0.94) 100%);
+    color: #181209; font-size: 14px; font-weight: 700; letter-spacing: 0.16em;
+    box-shadow: 0 10px 32px rgba(245,200,110,0.32);
+    font-family: inherit; transition: transform 0.2s, filter 0.2s;
+  }
+  .unbox-btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+
   #toast {
     position: fixed; left: 50%; top: 72px; transform: translateX(-50%) translateY(-10px); z-index: 9800;
     background: rgba(8, 22, 34, 0.92); border: 1px solid var(--gold-soft); color: var(--gold);
@@ -474,11 +548,27 @@
       const once = () => { if (window.__LICENSE_OK) enterFs(); window.removeEventListener('pointerdown', once); };
       window.addEventListener('pointerdown', once, { passive: true });
     }
-    function unlock() {
+    function showUnboxOverlay() {
+      const ub = document.getElementById('gift-unbox');
+      if (!ub || ub.dataset.done === '1') return;
+      ub.classList.add('show');
+    }
+    window.openGiftUnbox = () => {
+      const ub = document.getElementById('gift-unbox');
+      if (!ub || ub.dataset.done === '1') return;
+      ub.dataset.done = '1';
+      enterFs();
+      ub.classList.add('opening');
+      try { if (typeof window.startChristmasMusicNow === 'function') window.startChristmasMusicNow(); } catch (_) {}
+      setTimeout(() => { try { if (typeof window.launchFirework === 'function') window.launchFirework(); } catch (_) {} }, 260);
+      setTimeout(() => { ub.classList.remove('show'); }, 980);
+    };
+    function unlock(showUnbox = true) {
       _verified = true;
       window.__LICENSE_OK = true;
       const g = document.getElementById('license-gate');
       if (g) g.classList.add('unlocked');
+      if (showUnbox) showUnboxOverlay();
       setTimeout(() => { if (typeof window.ensureGestureReady === 'function') window.ensureGestureReady(); }, 300);
     }
     // 防止未激活时直接在 DevTools 删除锁屏节点或强行添加 unlocked 类
@@ -575,6 +665,18 @@
     <button type="button" class="btn-gold" id="lic-submit-btn" style="width:100%;padding:12px;border-radius:10px;letter-spacing:0.12em;">✨ 开启极光圣诞树</button>
     <div id="lic-msg" class="lic-msg"></div>
     <div class="lic-foot">一码一机专属授权 · 支持 24h 独立运行</div>
+  </div>
+</div>
+
+<div id="gift-unbox">
+  <div class="unbox-ribbon-h"></div>
+  <div class="unbox-ribbon-v"></div>
+  <div class="unbox-center">
+    <div class="wax-seal" onclick="window.openGiftUnbox()" title="轻点拆开礼物">❄</div>
+    <div class="unbox-tag">A SPECIAL CHRISTMAS GIFT</div>
+    <h2 class="unbox-title">Aurora <em>Noël</em></h2>
+    <div class="unbox-sub">有一份极光下的圣诞礼物 · 等待你亲手拆开</div>
+    <button type="button" class="unbox-btn" onclick="window.openGiftUnbox()">✦ 轻点拆开礼物</button>
   </div>
 </div>
 
@@ -1816,6 +1918,11 @@ function startMusicBox() {
   scheduleBoxStep();
   syncMusicUI(true);
 }
+window.startChristmasMusicNow = () => {
+  userMuted = false;
+  if (!bgm.src) startMusicBox();
+  else bgm.play().then(() => syncMusicUI(true)).catch(() => {});
+};
 function stopMusicBox() {
   boxPlaying = false;
   if (boxTimer) { clearTimeout(boxTimer); boxTimer = null; }
@@ -1843,9 +1950,11 @@ window.toggleMusicPlay = () => {
   if (boxPlaying) { userMuted = true; stopMusicBox(); showToast('🔇 已暂停圣诞音乐'); }
   else { userMuted = false; startMusicBox(); showToast('🎵 ' + XMAS_SONGS[currentSongIdx].name); }
 };
-// 首次点击画面任意处轻柔自动开启内置圣诞八音盒（遵循浏览器音频解锁策略）
+// 首次点击画面任意处轻柔自动开启内置圣诞八音盒（拆封礼物前不提前漏音，拆开瞬间响起）
 addEventListener('pointerdown', e => {
-  if (e.target?.closest?.('#top-music-btn, #play-btn, #top-song-select, #drawer-song-select')) return;
+  if (e.target?.closest?.('#top-music-btn, #play-btn, #top-song-select, #drawer-song-select, #gift-unbox')) return;
+  const ub = document.getElementById('gift-unbox');
+  if (ub && ub.classList.contains('show')) return;
   if (!userMuted && !bgm.src && window.__LICENSE_OK) {
     if (!boxPlaying) startMusicBox();
     else if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
@@ -2300,7 +2409,7 @@ async function init() {
   window.__APP_READY = true;
   const loader = document.getElementById('loader'); if (loader) { loader.style.opacity = '0'; setTimeout(() => loader.remove(), 500); }
   drawRadar();
-  if (window.__LICENSE_OK) { initMediaPipe(); startMusicBox(); }
+  if (window.__LICENSE_OK) initMediaPipe();
   animate();
 }
 
