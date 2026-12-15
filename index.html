@@ -521,6 +521,12 @@
 
 <div id="top-right-status">
   <div class="status-pill"><span class="status-dot"></span><span id="mode-pill-text">圣诞树 · 静待星光</span></div>
+  <select id="top-song-select" title="选择圣诞歌曲" onchange="window.selectSong(this.value)" style="background:rgba(8,22,34,0.68);border:1px solid var(--line);color:#f6e4b6;border-radius:999px;padding:6px 10px;font-size:11px;outline:none;backdrop-filter:blur(12px);cursor:pointer;max-width:168px;">
+    <option value="0">🎄 We Wish You a Merry Christmas</option>
+    <option value="1">🔔 Jingle Bells 铃儿响叮当</option>
+    <option value="2">🌙 Silent Night 平安夜</option>
+    <option value="3">✨ Deck the Halls 装点大厅</option>
+  </select>
   <button type="button" class="icon-circle" id="top-music-btn" title="圣诞音乐 (M)" onclick="toggleMusicPlay()">♫</button>
   <button type="button" class="icon-circle" title="全屏 (F11)" onclick="toggleFullScreen()">⛶</button>
   <button type="button" class="icon-circle" title="保存画面 (S)" onclick="window.captureFrame()">📷</button>
@@ -561,9 +567,15 @@
     <label class="dr-btn">+ 批量传图<input type="file" id="file-input" multiple accept="image/*"></label>
     <button class="dr-btn" onclick="openPhotoManager()">管理照片</button>
   </div>
-  <div class="dr-sec">背景音乐（MP3）</div>
+  <div class="dr-sec">圣诞音乐（内置4首八音盒 / 支持上传MP3）</div>
+  <select id="drawer-song-select" class="dr-select" onchange="window.selectSong(this.value)">
+    <option value="0">🎄 We Wish You a Merry Christmas</option>
+    <option value="1">🔔 Jingle Bells 铃儿响叮当</option>
+    <option value="2">🌙 Silent Night 平安夜</option>
+    <option value="3">✨ Deck the Halls 装点大厅</option>
+  </select>
   <div class="dr-row">
-    <label class="dr-btn">♫ 上传音乐<input type="file" id="music-input" accept="audio/*"></label>
+    <label class="dr-btn">♫ 上传MP3<input type="file" id="music-input" accept="audio/*"></label>
     <button class="dr-btn" id="play-btn" onclick="toggleMusicPlay()">播放</button>
   </div>
   <input type="range" id="slider-volume" class="dr-range" min="0" max="100" value="50" oninput="updateVolume(this.value)">
@@ -1475,9 +1487,31 @@ window.setMode = mode => {
   if (pill) pill.textContent = mode === 'TREE' ? '圣诞树 · 静待星光' : mode === 'SCATTER' ? '星光绽放 · 挥手翻转' : '相片特写 · 挥手翻页';
   refreshHint();
 };
+let grabDeck = [], lastGrabIdx = -1;
+function drawNextUniquePhotoIdx() {
+  const n = photos.length;
+  if (n === 0) return -1;
+  if (n === 1) return 0;
+  // 过滤掉因删除而失效的索引
+  grabDeck = grabDeck.filter(i => i >= 0 && i < n);
+  if (!grabDeck.length) {
+    grabDeck = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [grabDeck[i], grabDeck[j]] = [grabDeck[j], grabDeck[i]];
+    }
+    // 防止新一轮首张与上一轮最后一张相同
+    if (grabDeck[0] === lastGrabIdx) {
+      [grabDeck[0], grabDeck[n - 1]] = [grabDeck[n - 1], grabDeck[0]];
+    }
+  }
+  const idx = grabDeck.shift();
+  lastGrabIdx = idx;
+  return idx;
+}
 window.triggerPhotoGrab = () => {
   if (!photos.length) { showToast('请先在右侧「回忆相册」导入照片'); return; }
-  STATE.focusIdx = (STATE.focusIdx + 1) % photos.length;
+  STATE.focusIdx = drawNextUniquePhotoIdx();
   window.setMode('FOCUS');
 };
 window.cyclePhoto = dir => {
@@ -1493,7 +1527,7 @@ window.closePhotoManager = () => { document.getElementById('photo-modal').classL
 window.clearAllPhotos = () => {
   if (isViewOnly()) return;
   if (!confirm('确定清空所有照片吗？')) return;
-  clearPhotosDB(); photos.forEach(p => photoGroup.remove(p.mesh)); photos = []; updatePhotoBadge(); refreshPhotoGrid();
+  clearPhotosDB(); photos.forEach(p => photoGroup.remove(p.mesh)); photos = []; grabDeck = []; lastGrabIdx = -1; updatePhotoBadge(); refreshPhotoGrid();
 };
 window.openShareModal = () => { if (isViewOnly()) return; document.getElementById('share-modal').classList.add('open'); };
 window.closeShareModal = () => document.getElementById('share-modal').classList.remove('open');
@@ -1511,31 +1545,98 @@ window.toggleCameraDisplay = () => {
   document.getElementById('webcam-wrapper').classList.toggle('camera-hidden', !STATE.cameraVisible);
   const b = document.getElementById('toggle-cam-btn'); if (b) b.textContent = STATE.cameraVisible ? '隐藏骨架雷达' : '显示骨架雷达';
 };
-// 内置水晶八音盒《We Wish You a Merry Christmas》（离线零依赖，若上传自定义 MP3 则优先播放 MP3）
-let audioCtx = null, masterGain = null, boxTimer = null, boxStep = 0, boxPlaying = false, userMuted = false;
+// 内置 4 首经典圣诞水晶八音盒（离线零依赖，支持按歌名实时切歌；上传自定义 MP3 则优先播放 MP3）
+let audioCtx = null, masterGain = null, boxTimer = null, boxStep = 0, boxPlaying = false, userMuted = false, currentSongIdx = 0;
 const NOTE_F = {
-  G3:196.00, A3:220.00, B3:246.94, C4:261.63, D4:293.66, E4:329.63, Fs4:369.99, G4:392.00,
-  A4:440.00, B4:493.88, C5:523.25, D5:587.33, E5:659.25
+  G3:196.00, A3:220.00, B3:246.94, C4:261.63, D4:293.66, E4:329.63, F4:349.23, Fs4:369.99,
+  G4:392.00, A4:440.00, B4:493.88, C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99
 };
-// [主旋律音名, 拍数, 伴奏和弦音名(可选)]
-const XMAS_MELODY = [
-  ['D4',1,'G3'],
-  ['G4',1,'B3'], ['G4',0.5,null], ['A4',0.5,null], ['G4',0.5,null], ['Fs4',0.5,null],
-  ['E4',1,'C4'], ['E4',1,null], ['E4',1,'A3'],
-  ['A4',1,'C4'], ['A4',0.5,null], ['B4',0.5,null], ['A4',0.5,null], ['G4',0.5,null],
-  ['Fs4',1,'D4'], ['D4',1,null], ['D4',1,'B3'],
-  ['B4',1,'D4'], ['B4',0.5,null], ['C5',0.5,null], ['B4',0.5,null], ['A4',0.5,null],
-  ['G4',1,'E4'], ['E4',1,null], ['D4',0.5,'C4'], ['D4',0.5,null],
-  ['E4',1,'A3'], ['A4',1,'D4'], ['Fs4',1,'Fs4'],
-  ['G4',2,'G3'], ['D4',1,'B3'],
-  ['G4',1,'G3'], ['G4',1,null], ['G4',1,'B3'],
-  ['Fs4',2,'D4'], ['Fs4',1,null],
-  ['G4',1,'E4'], ['Fs4',1,null], ['E4',1,'C4'],
-  ['D4',2,'D4'], ['A4',1,'C4'],
-  ['B4',1,'G3'], ['A4',0.5,null], ['A4',0.5,null], ['G4',1,'B3'],
-  ['D5',1,'G3'], ['D4',1,'B3'], ['D4',0.5,null], ['D4',0.5,null],
-  ['E4',1,'C4'], ['A4',1,'D4'], ['Fs4',1,'Fs4'],
-  ['G4',2.5,'G3'], [null,0.5,null]
+const XMAS_SONGS = [
+  {
+    name: 'We Wish You a Merry Christmas',
+    beat: 0.44,
+    notes: [
+      ['D4',1,'G3'],
+      ['G4',1,'B3'], ['G4',0.5,null], ['A4',0.5,null], ['G4',0.5,null], ['Fs4',0.5,null],
+      ['E4',1,'C4'], ['E4',1,null], ['E4',1,'A3'],
+      ['A4',1,'C4'], ['A4',0.5,null], ['B4',0.5,null], ['A4',0.5,null], ['G4',0.5,null],
+      ['Fs4',1,'D4'], ['D4',1,null], ['D4',1,'B3'],
+      ['B4',1,'D4'], ['B4',0.5,null], ['C5',0.5,null], ['B4',0.5,null], ['A4',0.5,null],
+      ['G4',1,'E4'], ['E4',1,null], ['D4',0.5,'C4'], ['D4',0.5,null],
+      ['E4',1,'A3'], ['A4',1,'D4'], ['Fs4',1,'Fs4'],
+      ['G4',2,'G3'], ['D4',1,'B3'],
+      ['G4',1,'G3'], ['G4',1,null], ['G4',1,'B3'],
+      ['Fs4',2,'D4'], ['Fs4',1,null],
+      ['G4',1,'E4'], ['Fs4',1,null], ['E4',1,'C4'],
+      ['D4',2,'D4'], ['A4',1,'C4'],
+      ['B4',1,'G3'], ['A4',0.5,null], ['A4',0.5,null], ['G4',1,'B3'],
+      ['D5',1,'G3'], ['D4',1,'B3'], ['D4',0.5,null], ['D4',0.5,null],
+      ['E4',1,'C4'], ['A4',1,'D4'], ['Fs4',1,'Fs4'],
+      ['G4',2.5,'G3'], [null,0.5,null]
+    ]
+  },
+  {
+    name: 'Jingle Bells 铃儿响叮当',
+    beat: 0.36,
+    notes: [
+      ['E4',1,'C4'], ['E4',1,null], ['E4',2,'G3'],
+      ['E4',1,'C4'], ['E4',1,null], ['E4',2,'G3'],
+      ['E4',1,'C4'], ['G4',1,null], ['C4',1.5,'E4'], ['D4',0.5,null],
+      ['E4',3,'G3'], [null,1,null],
+      ['F4',1,'F4'], ['F4',1,null], ['F4',1.5,null], ['F4',0.5,null],
+      ['F4',1,'C4'], ['E4',1,null], ['E4',1,'G3'], ['E4',0.5,null], ['E4',0.5,null],
+      ['E4',1,'A3'], ['D4',1,null], ['D4',1,'G3'], ['E4',1,null],
+      ['D4',2,'G3'], ['G4',2,'B3'],
+      ['E4',1,'C4'], ['E4',1,null], ['E4',2,'G3'],
+      ['E4',1,'C4'], ['E4',1,null], ['E4',2,'G3'],
+      ['E4',1,'C4'], ['G4',1,null], ['C4',1.5,'E4'], ['D4',0.5,null],
+      ['E4',3,'G3'], [null,1,null],
+      ['F4',1,'F4'], ['F4',1,null], ['F4',1.5,null], ['F4',0.5,null],
+      ['F4',1,'C4'], ['E4',1,null], ['E4',1,'G3'], ['E4',0.5,null], ['E4',0.5,null],
+      ['G4',1,'B3'], ['G4',1,null], ['F4',1,'G3'], ['D4',1,null],
+      ['C4',3,'C4'], [null,1,null]
+    ]
+  },
+  {
+    name: 'Silent Night 平安夜',
+    beat: 0.56,
+    notes: [
+      ['G4',1.5,'C4'], ['A4',0.5,null], ['G4',1,null], ['E4',3,'G3'],
+      ['G4',1.5,'C4'], ['A4',0.5,null], ['G4',1,null], ['E4',3,'G3'],
+      ['D5',2,'G3'], ['D5',1,null], ['B4',3,'B3'],
+      ['C5',2,'C4'], ['C5',1,null], ['G4',3,'E4'],
+      ['A4',2,'F4'], ['A4',1,null], ['C5',1.5,'C4'], ['B4',0.5,null], ['A4',1,null],
+      ['G4',1.5,'C4'], ['A4',0.5,null], ['G4',1,null], ['E4',3,'G3'],
+      ['A4',2,'F4'], ['A4',1,null], ['C5',1.5,'C4'], ['B4',0.5,null], ['A4',1,null],
+      ['G4',1.5,'C4'], ['A4',0.5,null], ['G4',1,null], ['E4',3,'G3'],
+      ['D5',2,'G3'], ['D5',1,null], ['F5',1.5,'B3'], ['D5',0.5,null], ['B4',1,null],
+      ['C5',3,'C4'], ['E5',3,'G4'],
+      ['C5',1,'C4'], ['G4',1,null], ['E4',1,null], ['G4',1.5,'G3'], ['F4',0.5,null], ['D4',1,null],
+      ['C4',4,'C4'], [null,1,null]
+    ]
+  },
+  {
+    name: 'Deck the Halls 装点大厅',
+    beat: 0.36,
+    notes: [
+      ['G4',1.5,'C4'], ['F4',0.5,null], ['E4',1,'G3'], ['D4',1,null],
+      ['C4',1,'C4'], ['D4',1,null], ['E4',1,'E4'], ['C4',1,null],
+      ['D4',0.5,'G3'], ['E4',0.5,null], ['F4',0.5,null], ['D4',0.5,null], ['E4',1.5,'C4'], ['D4',0.5,null],
+      ['C4',1,'G3'], ['B3',1,null], ['C4',2,'C4'],
+      ['G4',1.5,'C4'], ['F4',0.5,null], ['E4',1,'G3'], ['D4',1,null],
+      ['C4',1,'C4'], ['D4',1,null], ['E4',1,'E4'], ['C4',1,null],
+      ['D4',0.5,'G3'], ['E4',0.5,null], ['F4',0.5,null], ['D4',0.5,null], ['E4',1.5,'C4'], ['D4',0.5,null],
+      ['C4',1,'G3'], ['B3',1,null], ['C4',2,'C4'],
+      ['D4',1.5,'G3'], ['E4',0.5,null], ['F4',1,null], ['D4',1,null],
+      ['E4',1.5,'C4'], ['F4',0.5,null], ['G4',1,null], ['D4',1,null],
+      ['E4',0.5,'G3'], ['F4',0.5,null], ['G4',1,null], ['A4',0.5,'F4'], ['B4',0.5,null], ['C5',1,'C4'],
+      ['B4',1,'G3'], ['A4',1,null], ['G4',2,'G3'],
+      ['G4',1.5,'C4'], ['F4',0.5,null], ['E4',1,'G3'], ['D4',1,null],
+      ['C4',1,'C4'], ['D4',1,null], ['E4',1,'E4'], ['C4',1,null],
+      ['A4',0.5,'F4'], ['A4',0.5,null], ['A4',0.5,null], ['A4',0.5,null], ['G4',1.5,'C4'], ['F4',0.5,null],
+      ['E4',1,'G3'], ['D4',1,null], ['C4',2.5,'C4'], [null,0.5,null]
+    ]
+  }
 ];
 function ensureAudioCtx() {
   if (!audioCtx) {
@@ -1568,12 +1669,19 @@ function playBell(freq, dur, vol = 0.28) {
 }
 function scheduleBoxStep() {
   if (!boxPlaying) return;
-  const [mel, beats, bass] = XMAS_MELODY[boxStep];
-  const sec = beats * 0.44;
-  if (mel) playBell(NOTE_F[mel], Math.max(0.45, sec * 1.2), 0.30);
+  const song = XMAS_SONGS[currentSongIdx] || XMAS_SONGS[0];
+  const [mel, beats, bass] = song.notes[boxStep];
+  const sec = beats * song.beat;
+  if (mel) playBell(NOTE_F[mel], Math.max(0.45, sec * 1.25), 0.30);
   if (bass) playBell(NOTE_F[bass], 1.25, 0.13);
-  boxStep = (boxStep + 1) % XMAS_MELODY.length;
+  boxStep = (boxStep + 1) % song.notes.length;
   boxTimer = setTimeout(scheduleBoxStep, sec * 1000);
+}
+function syncSongSelects() {
+  ['top-song-select', 'drawer-song-select'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && String(el.value) !== String(currentSongIdx)) el.value = String(currentSongIdx);
+  });
 }
 function syncMusicUI(playing) {
   musicPlaying = playing;
@@ -1584,6 +1692,7 @@ function syncMusicUI(playing) {
     tb.style.color = playing ? 'var(--gold)' : '';
     tb.title = playing ? '暂停圣诞音乐 (M)' : '播放圣诞音乐 (M)';
   }
+  syncSongSelects();
 }
 function startMusicBox() {
   if (!ensureAudioCtx()) return;
@@ -1597,6 +1706,17 @@ function stopMusicBox() {
   if (boxTimer) { clearTimeout(boxTimer); boxTimer = null; }
   syncMusicUI(false);
 }
+window.selectSong = idx => {
+  const i = Math.max(0, Math.min(XMAS_SONGS.length - 1, parseInt(idx, 10) || 0));
+  currentSongIdx = i;
+  boxStep = 0;
+  userMuted = false;
+  // 切换内置圣诞歌曲时若正在播自定义 MP3 则切回内置八音盒
+  if (bgm.src) { bgm.pause(); }
+  stopMusicBox();
+  startMusicBox();
+  showToast('🎵 ' + XMAS_SONGS[i].name);
+};
 
 window.updateVolume = v => {
   const k = Math.max(0, Math.min(1, v / 100));
@@ -1604,17 +1724,13 @@ window.updateVolume = v => {
   if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(k * 0.42, audioCtx.currentTime, 0.04);
 };
 window.toggleMusicPlay = () => {
-  if (bgm.src) {
-    if (musicPlaying) { bgm.pause(); userMuted = true; syncMusicUI(false); }
-    else { userMuted = false; stopMusicBox(); bgm.play().then(() => syncMusicUI(true)).catch(() => showToast('请再点击一次播放')); }
-    return;
-  }
+  if (bgm.src && !bgm.paused) { bgm.pause(); userMuted = true; syncMusicUI(false); showToast('🔇 已暂停音乐'); return; }
   if (boxPlaying) { userMuted = true; stopMusicBox(); showToast('🔇 已暂停圣诞音乐'); }
-  else { userMuted = false; startMusicBox(); showToast('🎵 We Wish You a Merry Christmas'); }
+  else { userMuted = false; startMusicBox(); showToast('🎵 ' + XMAS_SONGS[currentSongIdx].name); }
 };
 // 首次点击画面任意处轻柔自动开启内置圣诞八音盒（遵循浏览器音频解锁策略）
 addEventListener('pointerdown', e => {
-  if (e.target?.closest?.('#top-music-btn, #play-btn')) return;
+  if (e.target?.closest?.('#top-music-btn, #play-btn, #top-song-select, #drawer-song-select')) return;
   if (!userMuted && !bgm.src && window.__LICENSE_OK) {
     if (!boxPlaying) startMusicBox();
     else if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
