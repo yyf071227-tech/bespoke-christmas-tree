@@ -2033,24 +2033,35 @@ function processGestures(lm, now) {
   const avgTip = (d(lm[8], pc) + d(lm[12], pc) + d(lm[16], pc) + d(lm[20], pc)) / 4 / palm;
   const pinch = d(lm[4], lm[8]) / palm;
 
-  // 5大手势物理互斥判定（握拳 / 竖大拇指 / 比耶 / 韩式比心 / 捏合 / 张手），全部通过 gHold 防抖，切换动作零误触
+  // 6大手势物理互斥判定（比心 / 点赞 / 比耶 / 握拳 / 捏合 / 张手），全部通过 gHold 防抖，切换动作零误触
   const thumbX = -(lm[4].x - 0.5) * 20, thumbY = -(lm[4].y - 0.5) * 13 + 1.5;
-  const isThumbUp = extN === 0
+  const isPeace = ext[0] && ext[1] && !ext[2] && !ext[3] && d12 > d16 * 1.22 && d8 > d16 * 1.20;
+  // 🫰 韩式比心（宽容斜角交叉）：
+  // 1) 中指/无名指/小指收拢握紧
+  // 2) 拇指与食指指尖/第二指节交叉紧靠（非严格垂直对掐）
+  // 3) 拇指与食指高度接近且明显高于掌心（与 👍 点赞拇指远高于食指、与 ✊ 握拳指尖紧贴掌心明确区分）
+  const backThreeCurled = !ext[1] && !ext[2] && !ext[3];
+  const thumbIndexCross = pinch < 0.62 || d(lm[4], lm[7]) < palm * 0.50 || d(lm[3], lm[6]) < palm * 0.48;
+  const tipsLevelAndRaised = Math.abs(lm[4].y - lm[8].y) < palm * 0.38
+    && lm[8].y < lm[5].y - palm * 0.14
+    && lm[8].y < lm[12].y - palm * 0.04
+    && (d(lm[8], pc) > palm * 0.62 || d(lm[4], lm[5]) > palm * 0.45);
+  const isHeart = backThreeCurled && thumbIndexCross && tipsLevelAndRaised;
+  // 👍 竖大拇指点赞：四指全握紧，且大拇指显著高于食指根部及指尖（不与比心冲突）
+  const isThumbUp = !isHeart && extN === 0
     && d(lm[4], lm[5]) > palm * 0.68
     && d(lm[4], w) > d(lm[3], w) * 1.12
     && d(lm[4], lm[9]) > palm * 0.62
-    && (lm[4].y < lm[5].y - palm * 0.16);
-  const isPeace = ext[0] && ext[1] && !ext[2] && !ext[3] && d12 > d16 * 1.22 && d8 > d16 * 1.20;
-  // 🫰 韩式比心：拇指与食指指尖紧靠交叉，且中指/无名指/小指全部握紧（与 🤏 捏合抓照片要求中指/无名指伸出 100% 物理互斥！）
-  const isHeart = !isThumbUp && !ext[1] && !ext[2] && !ext[3] && pinch < 0.44 && d(lm[8], w) > palm * 0.92;
+    && (lm[4].y < lm[5].y - palm * 0.20)
+    && (lm[4].y < lm[8].y - palm * 0.18);
 
   let det = '';
-  if (isThumbUp) {
+  if (isHeart) {
+    det = 'HEART'; latestGestureLabel = '🫰 比心 · 粉色爱心';
+  } else if (isThumbUp) {
     det = 'SNOW'; latestGestureLabel = '👍 点赞 · 召唤降雪';
   } else if (isPeace) {
     det = 'FIREWORK'; latestGestureLabel = '✌ 比耶 · 花形烟花';
-  } else if (isHeart) {
-    det = 'HEART'; latestGestureLabel = '🫰 比心 · 粉色爱心';
   } else if ((extN === 0 && avgTip < 1.06) || (extN <= 1 && avgTip < 0.88)) {
     det = 'TREE'; latestGestureLabel = '✊ 握拳 · 聚合成树';
   } else if (pinch < 0.36 && (ext[1] || ext[2]) && extN >= 2) {
