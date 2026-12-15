@@ -521,6 +521,7 @@
 
 <div id="top-right-status">
   <div class="status-pill"><span class="status-dot"></span><span id="mode-pill-text">圣诞树 · 静待星光</span></div>
+  <button type="button" class="icon-circle" id="top-music-btn" title="圣诞音乐 (M)" onclick="toggleMusicPlay()">♫</button>
   <button type="button" class="icon-circle" title="全屏 (F11)" onclick="toggleFullScreen()">⛶</button>
   <button type="button" class="icon-circle" title="保存画面 (S)" onclick="window.captureFrame()">📷</button>
 </div>
@@ -1510,12 +1511,115 @@ window.toggleCameraDisplay = () => {
   document.getElementById('webcam-wrapper').classList.toggle('camera-hidden', !STATE.cameraVisible);
   const b = document.getElementById('toggle-cam-btn'); if (b) b.textContent = STATE.cameraVisible ? '隐藏骨架雷达' : '显示骨架雷达';
 };
-window.updateVolume = v => { bgm.volume = Math.max(0, Math.min(1, v / 100)); };
-window.toggleMusicPlay = () => {
-  if (!bgm.src) { showToast('请先在布置面板上传 MP3 音乐'); return; }
-  if (musicPlaying) { bgm.pause(); musicPlaying = false; document.getElementById('play-btn').textContent = '播放'; }
-  else { bgm.play().then(() => { musicPlaying = true; document.getElementById('play-btn').textContent = '暂停'; }).catch(() => showToast('请再点击一次播放')); }
+// 内置水晶八音盒《We Wish You a Merry Christmas》（离线零依赖，若上传自定义 MP3 则优先播放 MP3）
+let audioCtx = null, masterGain = null, boxTimer = null, boxStep = 0, boxPlaying = false, userMuted = false;
+const NOTE_F = {
+  G3:196.00, A3:220.00, B3:246.94, C4:261.63, D4:293.66, E4:329.63, Fs4:369.99, G4:392.00,
+  A4:440.00, B4:493.88, C5:523.25, D5:587.33, E5:659.25
 };
+// [主旋律音名, 拍数, 伴奏和弦音名(可选)]
+const XMAS_MELODY = [
+  ['D4',1,'G3'],
+  ['G4',1,'B3'], ['G4',0.5,null], ['A4',0.5,null], ['G4',0.5,null], ['Fs4',0.5,null],
+  ['E4',1,'C4'], ['E4',1,null], ['E4',1,'A3'],
+  ['A4',1,'C4'], ['A4',0.5,null], ['B4',0.5,null], ['A4',0.5,null], ['G4',0.5,null],
+  ['Fs4',1,'D4'], ['D4',1,null], ['D4',1,'B3'],
+  ['B4',1,'D4'], ['B4',0.5,null], ['C5',0.5,null], ['B4',0.5,null], ['A4',0.5,null],
+  ['G4',1,'E4'], ['E4',1,null], ['D4',0.5,'C4'], ['D4',0.5,null],
+  ['E4',1,'A3'], ['A4',1,'D4'], ['Fs4',1,'Fs4'],
+  ['G4',2,'G3'], ['D4',1,'B3'],
+  ['G4',1,'G3'], ['G4',1,null], ['G4',1,'B3'],
+  ['Fs4',2,'D4'], ['Fs4',1,null],
+  ['G4',1,'E4'], ['Fs4',1,null], ['E4',1,'C4'],
+  ['D4',2,'D4'], ['A4',1,'C4'],
+  ['B4',1,'G3'], ['A4',0.5,null], ['A4',0.5,null], ['G4',1,'B3'],
+  ['D5',1,'G3'], ['D4',1,'B3'], ['D4',0.5,null], ['D4',0.5,null],
+  ['E4',1,'C4'], ['A4',1,'D4'], ['Fs4',1,'Fs4'],
+  ['G4',2.5,'G3'], [null,0.5,null]
+];
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    const vol = (document.getElementById('slider-volume')?.value ?? 50) / 100;
+    masterGain.gain.value = vol * 0.42;
+    masterGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+function playBell(freq, dur, vol = 0.28) {
+  if (!audioCtx || !masterGain || !freq) return;
+  const now = audioCtx.currentTime;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(vol, now + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.45);
+  g.connect(masterGain);
+  const o1 = audioCtx.createOscillator();
+  o1.type = 'sine'; o1.frequency.setValueAtTime(freq, now);
+  o1.connect(g); o1.start(now); o1.stop(now + dur * 1.5);
+  const o2 = audioCtx.createOscillator();
+  const g2 = audioCtx.createGain(); g2.gain.value = 0.18;
+  o2.type = 'triangle'; o2.frequency.setValueAtTime(freq * 2, now);
+  o2.connect(g2); g2.connect(g); o2.start(now); o2.stop(now + dur * 0.85);
+}
+function scheduleBoxStep() {
+  if (!boxPlaying) return;
+  const [mel, beats, bass] = XMAS_MELODY[boxStep];
+  const sec = beats * 0.44;
+  if (mel) playBell(NOTE_F[mel], Math.max(0.45, sec * 1.2), 0.30);
+  if (bass) playBell(NOTE_F[bass], 1.25, 0.13);
+  boxStep = (boxStep + 1) % XMAS_MELODY.length;
+  boxTimer = setTimeout(scheduleBoxStep, sec * 1000);
+}
+function syncMusicUI(playing) {
+  musicPlaying = playing;
+  const pb = document.getElementById('play-btn'); if (pb) pb.textContent = playing ? '暂停' : '播放';
+  const tb = document.getElementById('top-music-btn');
+  if (tb) {
+    tb.style.borderColor = playing ? 'var(--gold)' : '';
+    tb.style.color = playing ? 'var(--gold)' : '';
+    tb.title = playing ? '暂停圣诞音乐 (M)' : '播放圣诞音乐 (M)';
+  }
+}
+function startMusicBox() {
+  if (!ensureAudioCtx()) return;
+  if (boxPlaying) return;
+  boxPlaying = true;
+  scheduleBoxStep();
+  syncMusicUI(true);
+}
+function stopMusicBox() {
+  boxPlaying = false;
+  if (boxTimer) { clearTimeout(boxTimer); boxTimer = null; }
+  syncMusicUI(false);
+}
+
+window.updateVolume = v => {
+  const k = Math.max(0, Math.min(1, v / 100));
+  bgm.volume = k;
+  if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(k * 0.42, audioCtx.currentTime, 0.04);
+};
+window.toggleMusicPlay = () => {
+  if (bgm.src) {
+    if (musicPlaying) { bgm.pause(); userMuted = true; syncMusicUI(false); }
+    else { userMuted = false; stopMusicBox(); bgm.play().then(() => syncMusicUI(true)).catch(() => showToast('请再点击一次播放')); }
+    return;
+  }
+  if (boxPlaying) { userMuted = true; stopMusicBox(); showToast('🔇 已暂停圣诞音乐'); }
+  else { userMuted = false; startMusicBox(); showToast('🎵 We Wish You a Merry Christmas'); }
+};
+// 首次点击画面任意处轻柔自动开启内置圣诞八音盒（遵循浏览器音频解锁策略）
+addEventListener('pointerdown', e => {
+  if (e.target?.closest?.('#top-music-btn, #play-btn')) return;
+  if (!userMuted && !bgm.src && window.__LICENSE_OK) {
+    if (!boxPlaying) startMusicBox();
+    else if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+}, { once: false, passive: true });
 
 function applyText(cfg) {
   const set = (id, v) => { const e = document.getElementById(id); if (e && v !== undefined) e.textContent = v; };
@@ -1910,6 +2014,7 @@ async function init() {
     else if (k === 'f') window.launchFirework();
     else if (k === 'w') window.toggleBlizzard();
     else if (k === 's') window.captureFrame();
+    else if (k === 'm') window.toggleMusicPlay();
     else if (k === 'h' && !isViewOnly()) window.toggleDIY();
   });
   document.getElementById('file-input').addEventListener('change', e => { handlePhotoFiles(e.target.files); e.target.value = ''; });
@@ -1939,7 +2044,7 @@ async function init() {
   window.__APP_READY = true;
   const loader = document.getElementById('loader'); if (loader) { loader.style.opacity = '0'; setTimeout(() => loader.remove(), 500); }
   drawRadar();
-  if (window.__LICENSE_OK) initMediaPipe();
+  if (window.__LICENSE_OK) { initMediaPipe(); startMusicBox(); }
   animate();
 }
 
