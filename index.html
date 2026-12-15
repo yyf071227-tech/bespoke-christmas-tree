@@ -527,6 +527,7 @@
   <button type="button" class="dock-btn" id="dock-fw" onclick="window.launchFirework()"><span class="ico">🎆</span><span>放烟花</span></button>
   <button type="button" class="dock-btn" id="dock-snow" onclick="window.toggleBlizzard()"><span class="ico">❄️</span><span id="dock-snow-txt">下雪</span></button>
   <button type="button" class="dock-btn" id="dock-share" onclick="window.openShareModal()"><span class="ico">🎁</span><span>分享好友</span></button>
+  <button type="button" class="dock-btn" id="dock-help" onclick="window.openGuideModal()"><span class="ico">❔</span><span>操作指南</span></button>
   <button type="button" class="dock-btn" id="gift-make-btn" onclick="window.openMakeOwn()"><span class="ico">✨</span><span>定制同款</span></button>
 </div>
 
@@ -595,6 +596,39 @@
       <button class="btn-danger" onclick="clearAllPhotos()">清空所有</button>
       <button class="btn-ghost" onclick="closePhotoManager()">关闭</button>
     </div>
+  </div>
+</div>
+
+<div id="guide-modal" class="modal-mask">
+  <div class="modal-card" style="max-width:480px;">
+    <h3>📖 操作指南</h3>
+    <div class="modal-sub">无需任何学习成本，支持 <strong>隔空手势 + 鼠标触控 + 快捷键</strong> 三种方式</div>
+    <div class="share-opt">
+      <h4>🖐 隔空手势控制（对着镜头 20–40cm）</h4>
+      <p style="line-height:1.85;margin-bottom:0;color:#e6f0f5;">
+        <strong>✊ 握紧拳头</strong>：聚合成茂密极光圣诞树<br>
+        <strong>🖐 张开手掌</strong>：绽放成满天星光，左右/上下挥手 360° 翻转<br>
+        <strong>☝ 食指向下滑动</strong>：触发 6 秒漫天降雪，指尖飘出雪花轨迹<br>
+        <strong>✌ 比耶（剪刀手）</strong>：在空中绽放璀璨 3D 圣诞烟花<br>
+        <strong>🤏 捏合手指</strong>：抓取放大一张照片（看照片时左右挥手切上下张）
+      </p>
+    </div>
+    <div class="share-opt">
+      <h4>🖱 鼠标 / 触控 / 快捷键</h4>
+      <p style="line-height:1.85;margin-bottom:0;color:#e6f0f5;">
+        <strong>拖动画面</strong>：旋转视角 · <strong>滚轮/双指</strong>：缩放<br>
+        <strong>双击屏幕 / F 键</strong>：放烟花 · <strong>W 键</strong>：切换常驻暴雪<br>
+        <strong>空格键</strong>：聚合圣诞树 · <strong>Z 键</strong>：绽放星光 · <strong>X 键</strong>：抓照片
+      </p>
+    </div>
+    <div class="share-opt">
+      <h4>💡 导入照片 & 分享好友</h4>
+      <p style="line-height:1.7;margin-bottom:0;color:#cbd8e0;">
+        直接把照片<strong>拖进网页</strong>或点右侧「<strong>回忆相册</strong>」批量导入。做好后点「<strong>分享好友</strong>」，可生成好友免密观赏链接或含照片礼盒文件。<br>
+        <span style="color:#7cf2be;">隐私说明：摄像头画面仅在本地识别手势，默认隐藏且绝不上传任何人脸。</span>
+      </p>
+    </div>
+    <button class="btn-gold" style="width:100%;margin-top:4px;" onclick="window.closeGuideModal()">我知道了</button>
   </div>
 </div>
 
@@ -1314,6 +1348,8 @@ window.clearAllPhotos = () => {
 };
 window.openShareModal = () => document.getElementById('share-modal').classList.add('open');
 window.closeShareModal = () => document.getElementById('share-modal').classList.remove('open');
+window.openGuideModal = () => document.getElementById('guide-modal').classList.add('open');
+window.closeGuideModal = () => document.getElementById('guide-modal').classList.remove('open');
 window.openMakeOwn = () => showToast('如需定制自己的专属圣诞树，请联系分享此礼物的商家 🎄');
 window.captureFrame = () => { window.__capPending = true; };
 window.toggleFullScreen = () => {
