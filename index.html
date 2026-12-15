@@ -346,11 +346,44 @@
   window.__APP_READY = false;
   window.__LICENSE_OK = false;
 
-  // 一机一码离线签名验证（HMAC-SHA256 + 稳定硬件指纹）
+  // 一机一码离线签名验证 + 防拷贝 / 防盗站 / 防删锁屏节点加固
   (function () {
-    const _s = [88,77,65,83,45,66,69,83,80,79,75,69,45,75,69,89,45,50,48,50,54,45,57,70,52,67,55,65,50,69];
-    const SECRET = String.fromCharCode.apply(null, _s);
+    const _k = 0x5A;
+    const _dec = a => a.map(c => String.fromCharCode(c ^ _k)).join('');
+    const SECRET = _dec([2,23,27,9,119,24,31,9,10,21,17,31,119,17,31,3,119,104,106,104,108,119,99,28,110,25,109,27,104,31]);
+    const _wl = [_dec([2,14,119,110,109,104,108,119,108,109,108,107,119,30,108,109,104])];
     const STORE_KEY = 'xt_bespoke_license_v1';
+    let _verified = false;
+
+    // 防 iframe 盗站套壳（允许本地 file:// 预览）
+    try {
+      if (location.protocol !== 'file:' && window.top !== window.self) {
+        document.documentElement.innerHTML = '<div style="background:#04101c;color:#f5d293;height:100vh;display:flex;align-items:center;justify-content:center;font-family:sans-serif;text-align:center;padding:24px;">检测到非法嵌入访问，请通过官方专属链接打开。</div>';
+        return;
+      }
+    } catch (_) {}
+
+    // 防小白右键查看源码 / 另存网页 / 常用审查快捷键（输入框保留复制粘贴）
+    document.addEventListener('contextmenu', e => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.id === 'lic-machine-code')) return;
+      e.preventDefault();
+    });
+    document.addEventListener('keydown', e => {
+      const k = (e.key || '').toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+      if (e.key === 'F12'
+        || (mod && e.shiftKey && (k === 'i' || k === 'j' || k === 'c'))
+        || (e.metaKey && e.altKey && (k === 'i' || k === 'j' || k === 'c' || k === 'u'))
+        || (mod && (k === 'u' || k === 's' || k === 'p'))) {
+        // 允许输入框内正常 Ctrl+C/V/A/X，仅拦截查看源码与另存网页
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+    document.addEventListener('selectstart', e => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.id === 'lic-machine-code')) return;
+      e.preventDefault();
+    });
 
     async function sha256Hex(str) {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
@@ -408,12 +441,34 @@
       window.addEventListener('pointerdown', once, { passive: true });
     }
     function unlock() {
+      _verified = true;
       window.__LICENSE_OK = true;
       const g = document.getElementById('license-gate');
       if (g) g.classList.add('unlocked');
       setTimeout(() => { if (typeof window.ensureGestureReady === 'function') window.ensureGestureReady(); }, 300);
     }
+    // 防止未激活时直接在 DevTools 删除锁屏节点或强行添加 unlocked 类
+    function guardGate() {
+      const g = document.getElementById('license-gate');
+      if (!g) return;
+      const obs = new MutationObserver(() => {
+        if (!_verified && (g.classList.contains('unlocked') || g.style.display === 'none' || g.style.visibility === 'hidden' || g.style.opacity === '0')) {
+          g.classList.remove('unlocked');
+          g.style.display = 'flex';
+          g.style.visibility = 'visible';
+          g.style.opacity = '1';
+        }
+      });
+      obs.observe(g, { attributes: true, attributeFilter: ['class', 'style'] });
+      const bObs = new MutationObserver(() => {
+        if (!_verified && !document.getElementById('license-gate')) {
+          location.reload();
+        }
+      });
+      bObs.observe(document.body, { childList: true });
+    }
     window.addEventListener('DOMContentLoaded', async () => {
+      guardGate();
       const hp = new URLSearchParams((location.hash || '').slice(1));
       if (hp.get('view') === '1' || window.__GIFT_VIEW_ONLY === true) {
         document.body.classList.add('view-only-mode');
@@ -426,8 +481,7 @@
       const msgEl = document.getElementById('lic-msg');
       const dev = await getDeviceCode();
       if (codeEl) codeEl.textContent = dev;
-      const OWNER_WHITELIST = ['XT-4726-6761-D672'];
-      if (OWNER_WHITELIST.includes(dev)) {
+      if (_wl.includes(dev)) {
         unlock(); bindFirstFs(); return;
       }
       try {
