@@ -1188,41 +1188,125 @@ window.toggleBlizzard = () => {
   showToast(blizzardMode ? '❄️ 已开启漫天暴雪' : '🌨 已恢复轻柔飘雪');
 };
 
-// 3D 多彩烟花爆发
+// 3D 极光流光拖尾烟花（严格参考极光冰蓝 + 暖香槟金 + 玫瑰粉橙氛围 + 垂坠丝雨 + 十字星芒瞬闪）
 const FW_PALETTES = [
-  [0xffe296, 0xffae4d, 0xffffff],
-  [0x5ff5c8, 0x3bc8ff, 0xe8fff8],
-  [0xff7da8, 0xffd580, 0xfff0f5],
-  [0xa89cff, 0x6ce5ff, 0xffffff]
+  [0xffdf9a, 0xff9f68, 0xfff8e6], // 暖香槟金 + 粉橙 + 星白
+  [0x6bf5d6, 0x62caff, 0xe8fffb], // 极光翡翠青 + 冰蓝 + 冰白
+  [0xff93b8, 0xffd28c, 0xfff2f7], // 玫瑰粉金 + 暖金 + 柔白
+  [0x7ae2ff, 0xffd993, 0xbba8ff]  // 冰蓝 + 香槟金 + 极光淡紫
 ];
+function getStarFlashTex() {
+  if (window.__fwFlashTex) return window.__fwFlashTex;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const x = c.getContext('2d');
+  const rg = x.createRadialGradient(64, 64, 2, 64, 64, 62);
+  rg.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+  rg.addColorStop(0.22, 'rgba(255,232,188,0.55)');
+  rg.addColorStop(0.55, 'rgba(130,220,255,0.16)');
+  rg.addColorStop(1.0, 'rgba(0,0,0,0)');
+  x.fillStyle = rg; x.fillRect(0, 0, 128, 128);
+  // 十字星芒
+  x.globalCompositeOperation = 'lighter';
+  const drawRay = (rot) => {
+    x.save(); x.translate(64, 64); x.rotate(rot);
+    const lg = x.createLinearGradient(-60, 0, 60, 0);
+    lg.addColorStop(0, 'rgba(255,255,255,0)');
+    lg.addColorStop(0.5, 'rgba(255,248,225,0.85)');
+    lg.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = lg; x.fillRect(-60, -1.6, 120, 3.2);
+    x.restore();
+  };
+  drawRay(0); drawRay(Math.PI / 2);
+  window.__fwFlashTex = new T.CanvasTexture(c);
+  return window.__fwFlashTex;
+}
 let lastFwTime = 0;
 window.launchFirework = (wx, wy, wz) => {
   const now = performance.now();
-  if (now - lastFwTime < 220 && fireworks.length > 5) return;
-  lastFwTime = now;
-  const cx = wx !== undefined ? wx : (Math.random() - 0.5) * 16;
-  const cy = wy !== undefined ? wy : 4.2 + Math.random() * 5.2;
-  const cz = wz !== undefined ? wz : -2 + Math.random() * 4;
-  const count = LITE ? 120 : 210;
-  const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), vel = [];
-  const pal = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
-  const tc = new T.Color();
-  for (let i = 0; i < count; i++) {
-    pos[i*3] = cx; pos[i*3+1] = cy; pos[i*3+2] = cz;
-    const th = Math.random() * TAU, ph = Math.acos(2 * Math.random() - 1);
-    const spd = (2.8 + Math.random() * 5.2) * (i % 5 === 0 ? 0.55 : 1.0);
-    vel.push(Math.sin(ph) * Math.cos(th) * spd, Math.cos(ph) * spd, Math.sin(ph) * Math.sin(th) * spd);
-    tc.setHex(pal[i % pal.length]);
-    col[i*3] = tc.r * 1.4; col[i*3+1] = tc.g * 1.4; col[i*3+2] = tc.b * 1.4;
+  if (now - lastFwTime < 180 && fireworks.length > 5) return;
+  if (fireworks.length >= 6) {
+    const old = fireworks.shift();
+    disposeFirework(old);
   }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new T.BufferAttribute(col, 3));
-  const mat = new T.PointsMaterial({ map: window.__softDot, size: 0.44, vertexColors: true, transparent: true, opacity: 1, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const pts = new T.Points(geo, mat);
+  lastFwTime = now;
+  const cx = wx !== undefined ? wx : (Math.random() - 0.5) * 15;
+  const cy = wy !== undefined ? wy : 4.4 + Math.random() * 5.0;
+  const cz = wz !== undefined ? wz : -2.5 + Math.random() * 3.5;
+
+  const count = LITE ? 72 : 124;
+  const SEG = 5; // 每条烟花星轨的历史拖尾段数
+  const pal = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
+  const tc = new T.Color(), tc2 = new T.Color();
+
+  // 星头粒子
+  const hPos = new Float32Array(count * 3);
+  const hCol = new Float32Array(count * 3);
+  // 流光拖尾线条 (count * SEG 条线段 = count * SEG * 2 个顶点)
+  const lPos = new Float32Array(count * SEG * 6);
+  const lCol = new Float32Array(count * SEG * 6);
+  // 每颗星轨的历史位置 (count * (SEG + 1) * 3)
+  const hist = new Float32Array(count * (SEG + 1) * 3);
+  const vel = new Float32Array(count * 3);
+  const seed = new Float32Array(count);
+
+  const coreCol = new T.Color(pal[2]);
+  for (let i = 0; i < count; i++) {
+    const i3 = i * 3;
+    hPos[i3] = cx; hPos[i3+1] = cy; hPos[i3+2] = cz;
+    for (let s = 0; s <= SEG; s++) {
+      const hi = (i * (SEG + 1) + s) * 3;
+      hist[hi] = cx; hist[hi+1] = cy; hist[hi+2] = cz;
+    }
+    // 黄金螺旋球面分布 + 内外双环，绽放形态更饱满圆润
+    const th = i * 2.399963 + (Math.random() - 0.5) * 0.25;
+    const ph = Math.acos(1 - 2 * ((i + 0.5) / count)) + (Math.random() - 0.5) * 0.14;
+    const inner = i % 4 === 0;
+    const spd = (inner ? 2.4 + Math.random() * 1.9 : 5.2 + Math.random() * 2.6);
+    vel[i3] = Math.sin(ph) * Math.cos(th) * spd;
+    vel[i3+1] = Math.cos(ph) * spd * 0.92 + 0.6;
+    vel[i3+2] = Math.sin(ph) * Math.sin(th) * spd * 0.72;
+    seed[i] = Math.random();
+
+    tc.setHex(inner ? pal[2] : pal[i % 2 === 0 ? 0 : 1]);
+    tc2.setHex(pal[i % pal.length]);
+    hCol[i3] = tc.r * 1.25; hCol[i3+1] = tc.g * 1.25; hCol[i3+2] = tc.b * 1.25;
+    for (let s = 0; s < SEG; s++) {
+      const li = (i * SEG + s) * 6;
+      const a0 = (1 - s / SEG) * 0.92;
+      const a1 = (1 - (s + 1) / SEG) * 0.85;
+      lCol[li] = tc.r * a0; lCol[li+1] = tc.g * a0; lCol[li+2] = tc.b * a0;
+      lCol[li+3] = tc2.r * a1 * 0.45; lCol[li+4] = tc2.g * a1 * 0.45; lCol[li+5] = tc2.b * a1 * 0.45;
+    }
+  }
+
+  const hGeo = new T.BufferGeometry();
+  hGeo.setAttribute('position', new T.BufferAttribute(hPos, 3));
+  hGeo.setAttribute('color', new T.BufferAttribute(hCol, 3));
+  const hMat = new T.PointsMaterial({ map: window.__softDot, size: LITE ? 0.36 : 0.42, vertexColors: true, transparent: true, opacity: 1, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const pts = new T.Points(hGeo, hMat);
   scene.add(pts);
-  fireworks.push({ pts, vel, life: 0, maxLife: 1.85 });
+
+  const lGeo = new T.BufferGeometry();
+  lGeo.setAttribute('position', new T.BufferAttribute(lPos, 3));
+  lGeo.setAttribute('color', new T.BufferAttribute(lCol, 3));
+  const lMat = new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const lines = new T.LineSegments(lGeo, lMat);
+  scene.add(lines);
+
+  const fMat = new T.SpriteMaterial({ map: getStarFlashTex(), color: coreCol, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const flash = new T.Sprite(fMat);
+  flash.position.set(cx, cy, cz);
+  flash.scale.set(2.2, 2.2, 1);
+  scene.add(flash);
+
+  fireworks.push({ pts, lines, flash, hist, vel, seed, count, seg: SEG, life: 0, maxLife: 2.35 });
 };
+function disposeFirework(fw) {
+  if (!fw) return;
+  if (fw.pts) { scene.remove(fw.pts); fw.pts.geometry.dispose(); fw.pts.material.dispose(); }
+  if (fw.lines) { scene.remove(fw.lines); fw.lines.geometry.dispose(); fw.lines.material.dispose(); }
+  if (fw.flash) { scene.remove(fw.flash); fw.flash.material.dispose(); }
+}
 
 /* ============ 4. 场景、状态与 3D 相册（IndexedDB 持久化） ============ */
 const DB_NAME = 'AuroraNoelBespokeDB_v1';
@@ -1885,17 +1969,51 @@ function animate() {
   }
   fingerSnowPoints.geometry.attributes.position.needsUpdate = true;
 
-  // 3D 烟花粒子更新
+  // 3D 极光流光拖尾烟花更新
   for (let i = fireworks.length - 1; i >= 0; i--) {
     const fw = fireworks[i]; fw.life += dt;
-    const arr = fw.pts.geometry.attributes.position.array;
-    for (let k = 0; k < fw.vel.length; k += 3) {
-      fw.vel[k] *= 0.97; fw.vel[k+1] = fw.vel[k+1] * 0.97 - 2.6 * dt; fw.vel[k+2] *= 0.97;
-      arr[k] += fw.vel[k] * dt; arr[k+1] += fw.vel[k+1] * dt; arr[k+2] += fw.vel[k+2] * dt;
+    const t = fw.life / fw.maxLife;
+    const hArr = fw.pts.geometry.attributes.position.array;
+    const lArr = fw.lines.geometry.attributes.position.array;
+    const hist = fw.hist, vel = fw.vel, SEG = fw.seg;
+    const drag = Math.pow(0.26, dt);
+    for (let p = 0; p < fw.count; p++) {
+      const p3 = p * 3;
+      const baseH = p * (SEG + 1) * 3;
+      // 历史轨迹后移一格形成流光拖尾拉丝
+      for (let s = SEG; s > 0; s--) {
+        const cur = baseH + s * 3, prv = cur - 3;
+        hist[cur] = hist[prv]; hist[cur+1] = hist[prv+1]; hist[cur+2] = hist[prv+2];
+      }
+      vel[p3] *= drag;
+      vel[p3+1] = vel[p3+1] * drag - 2.65 * dt;
+      vel[p3+2] *= drag;
+      hArr[p3] += vel[p3] * dt;
+      hArr[p3+1] += vel[p3+1] * dt;
+      hArr[p3+2] += vel[p3+2] * dt;
+      hist[baseH] = hArr[p3]; hist[baseH+1] = hArr[p3+1]; hist[baseH+2] = hArr[p3+2];
+
+      const baseL = p * SEG * 6;
+      for (let s = 0; s < SEG; s++) {
+        const a = baseH + s * 3, b = a + 3, li = baseL + s * 6;
+        lArr[li] = hist[a]; lArr[li+1] = hist[a+1]; lArr[li+2] = hist[a+2];
+        lArr[li+3] = hist[b]; lArr[li+4] = hist[b+1]; lArr[li+5] = hist[b+2];
+      }
     }
     fw.pts.geometry.attributes.position.needsUpdate = true;
-    fw.pts.material.opacity = Math.max(0, 1 - fw.life / fw.maxLife);
-    if (fw.life >= fw.maxLife) { scene.remove(fw.pts); fw.pts.geometry.dispose(); fw.pts.material.dispose(); fireworks.splice(i, 1); }
+    fw.lines.geometry.attributes.position.needsUpdate = true;
+    // 柔和渐隐 + 尾段星雨轻闪
+    const fade = Math.max(0, Math.pow(1 - t, 1.35));
+    const twinkle = t > 0.55 ? (0.76 + 0.24 * Math.sin(fw.life * 34)) : 1.0;
+    fw.pts.material.opacity = fade * twinkle;
+    fw.lines.material.opacity = Math.max(0, Math.pow(1 - t, 1.15)) * 0.92;
+    if (fw.flash) {
+      const ft = Math.min(1, fw.life / 0.48);
+      const sc = 2.2 + ft * 6.8;
+      fw.flash.scale.set(sc, sc, 1);
+      fw.flash.material.opacity = Math.max(0, (1 - ft) * (1 - ft) * 0.9);
+    }
+    if (fw.life >= fw.maxLife) { disposeFirework(fw); fireworks.splice(i, 1); }
   }
 
   // 通过 EffectComposer Pass 链每帧清屏渲染极光雪山天空 -> 清深度 -> 叠加 3D 圣诞树/烟花/飘雪 -> 柔和 Bloom（彻底消除残影与过曝）
