@@ -2110,15 +2110,17 @@ function predictWebcam() {
   requestAnimationFrame(predictWebcam);
 }
 
+let handSpeed = 0, modeLockUntil = 0;
 function processGestures(lm, now) {
-  if (!lm) { STATE.hand.detected = false; prevHand = null; latestGestureLabel = ''; gCand = ''; gHold = 0; return; }
+  if (!lm) { STATE.hand.detected = false; prevHand = null; latestGestureLabel = ''; gCand = ''; gHold = 0; handSpeed = 0; return; }
   STATE.hand.detected = true;
   const rx = -(lm[9].x - 0.5) * 2, ry = (lm[9].y - 0.5) * 2;
   STATE.hand.x = rx; STATE.hand.y = ry;
-  if (!prevHand) prevHand = { x: rx, y: ry };
+  if (!prevHand) { prevHand = { x: rx, y: ry }; handSpeed = 0; }
   else {
     const sx = prevHand.x + (rx - prevHand.x) * 0.45, sy = prevHand.y + (ry - prevHand.y) * 0.45;
     const dx = sx - prevHand.x, dy = sy - prevHand.y;
+    handSpeed = handSpeed * 0.5 + Math.hypot(dx, dy) * 0.5;
     prevHand.x = sx; prevHand.y = sy;
     if (STATE.mode === 'FOCUS') {
       if (Math.abs(dx) > 0.01 && Math.abs(dx) > Math.abs(dy) * 1.1) swipeAcc += dx; else swipeAcc *= 0.84;
@@ -2133,6 +2135,12 @@ function processGestures(lm, now) {
       handRotVel.x = handRotVel.x * 0.45 + tvx * 0.55;
     }
   }
+  // 正在挥手/大幅移动时只旋转视角或切图，暂停切换手势状态，彻底杜绝移动途中误触发！
+  if (handSpeed > 0.032) {
+    gHold = Math.max(0, gHold - 1);
+    latestGestureLabel = STATE.mode === 'FOCUS' ? '👋 挥手翻页' : '👋 移动翻转中…';
+    return;
+  }
   const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const w = lm[0], palm = Math.max(0.01, d(w, lm[9]));
   const pc = { x: (lm[0].x+lm[5].x+lm[9].x+lm[13].x+lm[17].x)/5, y: (lm[0].y+lm[5].y+lm[9].y+lm[13].y+lm[17].y)/5 };
@@ -2142,27 +2150,25 @@ function processGestures(lm, now) {
   const avgTip = (d(lm[8], pc) + d(lm[12], pc) + d(lm[16], pc) + d(lm[20], pc)) / 4 / palm;
   const pinch = d(lm[4], lm[8]) / palm;
 
-  // 6大手势物理互斥判定（比心 / 点赞 / 比耶 / 握拳 / 捏合 / 张手），全部通过 gHold 防抖，切换动作零误触
+  // 6大手势物理互斥判定（比心 / 点赞 / 比耶 / 握拳 / 捏合 / 张手），全部通过 gHold 防抖 + 切换冷却锁
   const thumbX = -(lm[4].x - 0.5) * 20, thumbY = -(lm[4].y - 0.5) * 13 + 1.5;
   const isPeace = ext[0] && ext[1] && !ext[2] && !ext[3] && d12 > d16 * 1.22 && d8 > d16 * 1.20;
-  // 🫰 韩式比心（宽容斜角交叉）：
-  // 1) 中指/无名指/小指收拢握紧
-  // 2) 拇指与食指指尖/第二指节交叉紧靠（非严格垂直对掐）
-  // 3) 拇指与食指高度接近且明显高于掌心（与 👍 点赞拇指远高于食指、与 ✊ 握拳指尖紧贴掌心明确区分）
+  // 🫰 韩式比心（宽容斜角透视与指节交叉）：
+  // 1) 后三指收拢握紧
+  // 2) 拇指与食指指尖或指节靠近（宽容 0.72 * palm）
+  // 3) 非点赞（拇指不远高于食指）且非普通握拳（食指明显高于掌根/中指）
   const backThreeCurled = !ext[1] && !ext[2] && !ext[3];
-  const thumbIndexCross = pinch < 0.62 || d(lm[4], lm[7]) < palm * 0.50 || d(lm[3], lm[6]) < palm * 0.48;
-  const tipsLevelAndRaised = Math.abs(lm[4].y - lm[8].y) < palm * 0.38
-    && lm[8].y < lm[5].y - palm * 0.14
-    && lm[8].y < lm[12].y - palm * 0.04
-    && (d(lm[8], pc) > palm * 0.62 || d(lm[4], lm[5]) > palm * 0.45);
-  const isHeart = backThreeCurled && thumbIndexCross && tipsLevelAndRaised;
+  const thumbIndexCross = pinch < 0.72 || d(lm[4], lm[7]) < palm * 0.56 || d(lm[3], lm[6]) < palm * 0.52;
+  const notThumbUp = !(lm[4].y < lm[8].y - palm * 0.28);
+  const raisedFromFist = lm[8].y < lm[5].y - palm * 0.08 || d8 > palm * 0.90;
+  const isHeart = backThreeCurled && thumbIndexCross && notThumbUp && raisedFromFist;
   // 👍 竖大拇指点赞：四指全握紧，且大拇指显著高于食指根部及指尖（不与比心冲突）
   const isThumbUp = !isHeart && extN === 0
     && d(lm[4], lm[5]) > palm * 0.68
     && d(lm[4], w) > d(lm[3], w) * 1.12
     && d(lm[4], lm[9]) > palm * 0.62
-    && (lm[4].y < lm[5].y - palm * 0.20)
-    && (lm[4].y < lm[8].y - palm * 0.18);
+    && (lm[4].y < lm[5].y - palm * 0.22)
+    && (lm[4].y < lm[8].y - palm * 0.22);
 
   let det = '';
   if (isHeart) {
@@ -2183,7 +2189,7 @@ function processGestures(lm, now) {
 
   if (det) {
     if (det === gCand) gHold++; else { gCand = det; gHold = 1; }
-    const need = det === 'SNOW' ? 4 : det === 'FIREWORK' ? 3 : det === 'HEART' ? 3 : (det === 'TREE' && STATE.mode === 'SCATTER') ? 6 : det === 'GRAB' ? 3 : 2;
+    const need = det === 'SNOW' ? 4 : det === 'FIREWORK' ? 4 : det === 'HEART' ? 4 : (det === 'TREE' && STATE.mode === 'SCATTER') ? 6 : det === 'GRAB' ? 3 : 3;
     if (gHold >= need) {
       if (det === 'SNOW') {
         if (now - lastSnowBurst > 1500) showToast('❄️ 点赞成功 · 召唤漫天雪花');
@@ -2191,18 +2197,15 @@ function processGestures(lm, now) {
         lastSnowBurst = now;
         spawnFingerSnow(thumbX, thumbY, 4);
       } else if (det === 'FIREWORK') {
-        if (now - lastGestureFw > 780) {
+        if (now - lastGestureFw > 820) {
           window.launchFirework();
           lastGestureFw = now;
         }
-      } else if (det === 'HEART' && STATE.mode !== 'HEART') {
-        window.setMode('HEART');
-      } else if (det === 'TREE' && STATE.mode !== 'TREE') {
-        window.setMode('TREE');
-      } else if (det === 'SCATTER' && STATE.mode !== 'SCATTER') {
-        if (STATE.mode !== 'FOCUS' || gHold >= 7) window.setMode('SCATTER');
-      } else if (det === 'GRAB' && STATE.mode !== 'FOCUS') {
-        window.triggerPhotoGrab();
+      } else if (now >= modeLockUntil) {
+        if (det === 'HEART' && STATE.mode !== 'HEART') { window.setMode('HEART'); modeLockUntil = now + 950; }
+        else if (det === 'TREE' && STATE.mode !== 'TREE') { window.setMode('TREE'); modeLockUntil = now + 950; }
+        else if (det === 'SCATTER' && STATE.mode !== 'SCATTER') { if (STATE.mode !== 'FOCUS' || gHold >= 7) { window.setMode('SCATTER'); modeLockUntil = now + 950; } }
+        else if (det === 'GRAB' && STATE.mode !== 'FOCUS') { window.triggerPhotoGrab(); modeLockUntil = now + 800; }
       }
     }
   } else gHold = Math.max(0, gHold - 1);
