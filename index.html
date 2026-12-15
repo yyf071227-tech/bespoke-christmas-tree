@@ -352,6 +352,7 @@
     const _dec = a => a.map(c => String.fromCharCode(c ^ _k)).join('');
     const SECRET = _dec([2,23,27,9,119,24,31,9,10,21,17,31,119,17,31,3,119,104,106,104,108,119,99,28,110,25,109,27,104,31]);
     const _wl = [_dec([2,14,119,110,109,104,108,119,108,109,108,107,119,30,108,109,104])];
+    const CLOUD_VERIFY_URL = ''; // 填入你的 Cloudflare Worker 地址后自动切换为纯云端验卡（如 https://xmas-license-worker.xxx.workers.dev）
     const STORE_KEY = 'xt_bespoke_license_v1';
     let _verified = false;
 
@@ -416,6 +417,20 @@
     }
     async function verifyLicense(deviceCode, rawKey) {
       const key = (rawKey || '').trim().toUpperCase();
+      if (CLOUD_VERIFY_URL) {
+        try {
+          const resp = await fetch(CLOUD_VERIFY_URL.replace(/\/+$/, '') + '/api/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: key, device: deviceCode })
+          });
+          const data = await resp.json();
+          if (data && data.ok) return { ok: true, desc: data.desc || '已云端激活' };
+          return { ok: false, reason: (data && data.reason) || '云端验证失败，请核对激活码' };
+        } catch (_) {
+          return { ok: false, reason: '网络连接失败，无法完成云端验卡' };
+        }
+      }
       const parts = key.split('-');
       if (parts.length !== 3 || parts[0] !== 'ACT') return { ok: false, reason: '激活码格式错误（应为 ACT-XXX-XXXX）' };
       const expTag = parts[1], sig = parts[2];
