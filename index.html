@@ -1613,9 +1613,15 @@ async function init() {
   initSnowAndFloor(scene);
 
   composer = new EffectComposer(renderer);
-  const rp = new RenderPass(scene, camera); rp.clear = false;
-  bloomPass = new UnrealBloomPass(new T.Vector2(Math.floor(innerWidth / 2), Math.floor(innerHeight / 2)), LITE ? 0.24 : 0.34, 0.45, 0.82);
-  composer.addPass(rp); composer.addPass(bloomPass);
+  const skyPass = new RenderPass(sky.scene, sky.camera);
+  skyPass.clear = true;
+  const rp = new RenderPass(scene, camera);
+  rp.clear = false;
+  rp.clearDepth = true;
+  bloomPass = new UnrealBloomPass(new T.Vector2(Math.floor(innerWidth / 2), Math.floor(innerHeight / 2)), LITE ? 0.22 : 0.28, 0.40, 0.88);
+  composer.addPass(skyPass);
+  composer.addPass(rp);
+  composer.addPass(bloomPass);
 
   const onResize = () => {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -1754,10 +1760,7 @@ function animate() {
     if (fw.life >= fw.maxLife) { scene.remove(fw.pts); fw.pts.geometry.dispose(); fw.pts.material.dispose(); fireworks.splice(i, 1); }
   }
 
-  // 先渲染全屏极光雪山天空，再叠加 3D 圣诞树 + Bloom
-  renderer.clear();
-  renderer.render(sky.scene, sky.camera);
-  renderer.clearDepth();
+  // 通过 EffectComposer Pass 链每帧清屏渲染极光雪山天空 -> 清深度 -> 叠加 3D 圣诞树/烟花/飘雪 -> 柔和 Bloom（彻底消除残影与过曝）
   composer.render();
 
   if (window.__capPending) {
