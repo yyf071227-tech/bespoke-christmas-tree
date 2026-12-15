@@ -269,40 +269,57 @@
     color: #ffb4ba; font-size: 12px; font-family: inherit;
   }
 
-  /* 一机一码激活门禁 */
+  /* 一机一码激活门禁（严格参照 Aurora Noël 极光通透玻璃美学） */
   #license-gate {
     position: fixed; inset: 0; z-index: 9999;
-    background: radial-gradient(circle at 50% 42%, rgba(20, 46, 62, 0.94) 0%, rgba(4, 12, 22, 0.98) 72%);
-    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    background: radial-gradient(ellipse at 50% 30%, rgba(16, 62, 68, 0.36) 0%, rgba(5, 16, 28, 0.68) 64%, rgba(3, 9, 18, 0.84) 100%);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     display: flex; align-items: center; justify-content: center; padding: 20px;
   }
   #license-gate.unlocked { display: none !important; }
   .lic-card {
-    width: 100%; max-width: 410px; padding: 32px 26px 26px; border-radius: 18px;
-    background: rgba(9, 22, 34, 0.9); border: 1px solid var(--gold-soft);
-    box-shadow: 0 28px 80px rgba(0,0,0,0.72); text-align: center;
+    width: 100%; max-width: 400px; padding: 38px 30px 28px; border-radius: 22px;
+    background: linear-gradient(165deg, rgba(10, 28, 38, 0.68) 0%, rgba(5, 15, 25, 0.80) 100%);
+    border: 1px solid rgba(188, 228, 232, 0.24);
+    box-shadow: 0 32px 90px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 250, 230, 0.14);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    text-align: center;
+  }
+  .lic-emblem {
+    width: 42px; height: 42px; border-radius: 50%; margin: 0 auto 12px;
+    border: 1px solid rgba(245, 210, 147, 0.5);
+    background: rgba(10, 28, 38, 0.55);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--gold); font-size: 18px;
+    box-shadow: 0 0 28px rgba(100, 235, 198, 0.18), 0 0 18px rgba(245, 210, 147, 0.2);
   }
   .lic-badge {
-    display: inline-block; font-size: 10px; letter-spacing: 0.22em; color: var(--gold);
-    border: 1px solid var(--gold-soft); padding: 3px 12px; border-radius: 999px; margin-bottom: 12px;
+    display: inline-block; font-size: 10px; letter-spacing: 0.26em; color: rgba(215, 235, 238, 0.78);
+    margin-bottom: 6px;
   }
-  .lic-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 36px; font-style: italic; color: var(--gold); margin: 0 0 4px; }
-  .lic-sub { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
-  .lic-label { font-size: 11px; color: #c7d4dc; text-align: left; margin-bottom: 6px; }
+  .lic-title {
+    font-family: 'Cormorant Garamond', Georgia, serif; font-size: 40px; font-weight: 500;
+    letter-spacing: 0.02em; color: #fbf9f2; margin: 0 0 6px; line-height: 1.05;
+    text-shadow: 0 4px 24px rgba(0,0,0,0.45);
+  }
+  .lic-title em { font-style: italic; color: var(--gold); text-shadow: 0 0 26px rgba(245, 210, 147, 0.34); }
+  .lic-sub { font-size: 12px; color: rgba(206, 224, 232, 0.74); letter-spacing: 0.10em; margin-bottom: 24px; }
+  .lic-label { font-size: 11px; color: rgba(206, 224, 232, 0.72); letter-spacing: 0.06em; text-align: left; margin-bottom: 6px; }
   .lic-row { display: flex; gap: 8px; margin-bottom: 14px; }
   .lic-machine {
-    flex: 1; background: rgba(0,0,0,0.42); border: 1px solid var(--gold-soft);
-    color: #ffe399; font-family: ui-monospace, Menlo, monospace; font-size: 13px;
-    padding: 9px 10px; border-radius: 8px; text-align: center; user-select: all;
+    flex: 1; background: rgba(4, 12, 20, 0.46); border: 1px solid rgba(188, 224, 228, 0.22);
+    color: #f6e1ad; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; letter-spacing: 0.06em;
+    padding: 9px 10px; border-radius: 10px; text-align: center; user-select: all;
   }
   .lic-input {
-    width: 100%; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.16);
-    color: #fff2cf; font-family: ui-monospace, Menlo, monospace; font-size: 13px;
-    padding: 10px 12px; border-radius: 8px; text-align: center; margin-bottom: 12px; outline: none;
+    width: 100%; background: rgba(4, 12, 20, 0.50); border: 1px solid rgba(188, 224, 228, 0.22);
+    color: #fff6dc; font-family: ui-monospace, Menlo, monospace; font-size: 13px; letter-spacing: 0.06em;
+    padding: 11px 12px; border-radius: 10px; text-align: center; margin-bottom: 14px; outline: none;
+    transition: border-color .2s, box-shadow .2s;
   }
-  .lic-input:focus { border-color: var(--gold); }
+  .lic-input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245, 210, 147, 0.14); }
   .lic-msg { min-height: 18px; font-size: 12px; color: #ff949a; margin-top: 10px; }
-  .lic-foot { margin-top: 12px; font-size: 10px; color: rgba(200,220,230,0.48); }
+  .lic-foot { margin-top: 14px; font-size: 10px; letter-spacing: 0.10em; color: rgba(198, 220, 228, 0.48); }
 
   #toast {
     position: fixed; left: 50%; top: 72px; transform: translateX(-50%) translateY(-10px); z-index: 9800;
@@ -544,19 +561,20 @@
 <body>
 <div id="license-gate">
   <div class="lic-card">
-    <div class="lic-badge">BESPOKE EDITION · 私人定制</div>
-    <h2 class="lic-title">Aurora Noël</h2>
-    <div class="lic-sub">一机一码专属授权 · 请激活后开启极光圣诞树</div>
-    <div class="lic-label">本机设备码（请复制发送给定制方获取激活码）</div>
+    <div class="lic-emblem">❄</div>
+    <div class="lic-badge">PRIVATE CHRISTMAS EDITION</div>
+    <h2 class="lic-title">Aurora <em>Noël</em></h2>
+    <div class="lic-sub">极光星愿私人定制 · 请输入专属卡密开启</div>
+    <div class="lic-label">本机设备码（离线发卡专用，云端卡密免填）</div>
     <div class="lic-row">
       <div id="lic-machine-code" class="lic-machine">生成中…</div>
-      <button type="button" class="btn-ghost" id="lic-copy-btn" style="flex:0;white-space:nowrap;">复制</button>
+      <button type="button" class="btn-ghost" id="lic-copy-btn" style="flex:0;white-space:nowrap;border-radius:10px;">复制</button>
     </div>
-    <div class="lic-label">专属激活码</div>
-    <input type="text" id="lic-key-input" class="lic-input" placeholder="粘贴专属激活码（如 XT-XXXX-XXXX-XXXX）" autocomplete="off">
-    <button type="button" class="btn-gold" id="lic-submit-btn" style="width:100%;padding:11px;">验证并开启圣诞树</button>
+    <div class="lic-label">专属激活卡密</div>
+    <input type="text" id="lic-key-input" class="lic-input" placeholder="粘贴专属卡密（XT-XXXX-XXXX-XXXX）" autocomplete="off">
+    <button type="button" class="btn-gold" id="lic-submit-btn" style="width:100%;padding:12px;border-radius:10px;letter-spacing:0.12em;">✨ 开启极光圣诞树</button>
     <div id="lic-msg" class="lic-msg"></div>
-    <div class="lic-foot">每枚激活码仅绑定当前设备 · 支持 24h 独立运行</div>
+    <div class="lic-foot">一码一机专属授权 · 支持 24h 独立运行</div>
   </div>
 </div>
 
@@ -606,6 +624,7 @@
 <div id="right-dock">
   <button type="button" class="dock-btn" id="dock-diy" onclick="toggleDIY()"><span class="ico">🎚</span><span>圣诞布置</span></button>
   <button type="button" class="dock-btn" id="dock-photo" onclick="openPhotoManager()"><span class="ico">🖼</span><span id="dock-photo-txt">回忆相册</span></button>
+  <button type="button" class="dock-btn" id="dock-heart" onclick="window.toggleHeartMode()"><span class="ico">💗</span><span>粉色爱心</span></button>
   <button type="button" class="dock-btn" id="dock-fw" onclick="window.launchFirework()"><span class="ico">🎆</span><span>放烟花</span></button>
   <button type="button" class="dock-btn" id="dock-snow" onclick="window.toggleBlizzard()"><span class="ico">❄️</span><span id="dock-snow-txt">下雪</span></button>
   <button type="button" class="dock-btn" id="dock-share" onclick="window.openShareModal()"><span class="ico">🎁</span><span>分享好友</span></button>
@@ -621,7 +640,10 @@
     <button class="dr-btn" onclick="setMode('SCATTER')">✨ 绽放星光</button>
   </div>
   <div class="dr-row">
+    <button class="dr-btn" onclick="setMode('HEART')">💗 粉色爱心 (C)</button>
     <button class="dr-btn" onclick="window.launchFirework()">🎆 花形烟花 (F)</button>
+  </div>
+  <div class="dr-row">
     <button class="dr-btn" onclick="window.toggleBlizzard()">❄️ 下雪 (W)</button>
   </div>
   <div class="dr-sec">祝福语与排版</div>
@@ -660,11 +682,12 @@
     🖐 张手：绽放星光 + 挥手翻转<br>
     👍 竖大拇指点赞：召唤漫天雪花（放下 6 秒渐停）<br>
     ✌ 比耶手势：随机绽放花形烟花<br>
+    🫰 比心手势：绽开后变成粉色 3D 爱心<br>
     🤏 捏合：抓取放大照片
   </div>
 </div>
 
-<div id="bottom-bar">拖动旋转 · 滚轮缩放 · 双击放花形烟花 · F烟花 / W下雪 / 空格聚合 / Z绽放</div>
+<div id="bottom-bar">拖动旋转 · 滚轮缩放 · 双击放花形烟花 · C粉色爱心 / F烟花 / W下雪 / 空格聚合 / Z绽放</div>
 <div id="gesture-hint">正在初始化极光圣诞树…</div>
 
 <div id="webcam-wrapper" class="camera-hidden">
@@ -698,6 +721,7 @@
         <strong>🖐 张开手掌</strong>：绽放成满天星光，左右/上下挥手 360° 翻转<br>
         <strong>👍 竖大拇指点赞</strong>：专属召唤漫天飘雪（放下手后延续 6 秒渐隐停雪，与烟花/绽放完全不冲突）<br>
         <strong>✌ 比耶（剪刀手）</strong>：夜空随机位置绽放 5/6/8 瓣双层花形星芒烟花<br>
+        <strong>🫰 韩式比心</strong>：圣诞树绽开后汇聚成一颗会呼吸的粉色 3D 星光爱心<br>
         <strong>🤏 捏合手指</strong>：抓取放大一张照片（看照片时左右挥手切上下张）
       </p>
     </div>
@@ -706,7 +730,7 @@
       <p style="line-height:1.85;margin-bottom:0;color:#e6f0f5;">
         <strong>拖动画面</strong>：旋转视角 · <strong>滚轮/双指</strong>：缩放<br>
         <strong>双击屏幕 / F 键</strong>：随机花形烟花 · <strong>W 键</strong>：开/关常驻降雪<br>
-        <strong>空格键</strong>：聚合圣诞树 · <strong>Z 键</strong>：绽放星光 · <strong>X 键</strong>：抓照片 · <strong>Esc</strong>：关闭弹窗
+        <strong>空格键</strong>：聚合圣诞树 · <strong>Z 键</strong>：绽放星光 · <strong>C 键</strong>：粉色爱心 · <strong>X 键</strong>：抓照片 · <strong>Esc</strong>：关闭弹窗
       </p>
     </div>
     <div class="share-opt">
@@ -1022,23 +1046,30 @@ function buildNeedleGeometry() {
 }
 
 const ptVert = `
-  uniform float time, spread, pixels, garland;
-  attribute vec3 drift, color;
+  uniform float time, spread, pixels, garland, heart;
+  attribute vec3 drift, color, heartPos;
   attribute float seed, size, kind;
   varying vec3 vColor; varying float vKind, vBurst;
   void main(){
     float s = seed * 6.283185;
     vec3 target = position + drift;
     vec3 p = mix(position, target, spread);
-    p += spread * vec3(sin(time*.61+s)*.61, cos(time*.48+s)*.56, sin(time*.54+s)*.62);
+    p += spread * (1. - heart) * vec3(sin(time*.61+s)*.61, cos(time*.48+s)*.56, sin(time*.54+s)*.62);
+    // 🫰 比心模式：平滑飞聚成带心跳呼吸的 3D 立体粉色爱心
+    float pulse = 1.0 + 0.045 * sin(time * 2.8);
+    vec3 hp = heartPos * pulse + vec3(sin(time*1.2+s)*0.08, cos(time*1.4+s)*0.08, sin(time*0.9+s)*0.08);
+    p = mix(p, hp, heart);
     float wave = .5 + .5 * sin(time*(1.3+seed*3.) + s*4.);
     vBurst = smoothstep(0.06, .78, spread);
     float chase = pow(.5 + .5 * sin(position.y*1.58 - time*1.85), 3.);
     float sparkle = mix(.67 + .68*pow(wave,2.), .93 + .21*wave + .23*chase, garland);
-    vColor = color * sparkle * (1. + 1.38*vBurst);
-    vKind = kind;
+    vec3 pinkBase = mix(vec3(1.0, 0.38, 0.68), vec3(1.0, 0.76, 0.89), seed);
+    if (seed > 0.84) pinkBase = vec3(1.0, 0.94, 0.97);
+    vec3 col = mix(color * sparkle * (1. + 1.38*vBurst), pinkBase * (0.95 + 0.55 * wave), heart);
+    vColor = col;
+    vKind = max(kind, heart * (seed > 0.78 ? 0.55 : 0.0));
     vec4 mv = modelViewMatrix * vec4(p, 1.);
-    float sparkSize = size + vBurst*(3.6 + 4.8*seed*seed);
+    float sparkSize = mix(size + vBurst*(3.6 + 4.8*seed*seed), 2.8 + 5.2*seed*seed, heart);
     gl_PointSize = clamp(sparkSize * pixels * 35. / max(1., -mv.z), 1., 84.);
     gl_Position = projectionMatrix * mv;
   }
@@ -1059,11 +1090,11 @@ const ptFrag = `
 `;
 function makePoints(rows, garland = false) {
   const geo = new T.BufferGeometry();
-  for (const [k, sz] of [['position',3],['drift',3],['color',3],['seed',1],['size',1],['kind',1]]) {
-    geo.setAttribute(k, new T.Float32BufferAttribute(rows.flatMap(r => r[k]), sz));
+  for (const [k, sz] of [['position',3],['drift',3],['heartPos',3],['color',3],['seed',1],['size',1],['kind',1]]) {
+    geo.setAttribute(k, new T.Float32BufferAttribute(rows.flatMap(r => r[k] || (sz === 3 ? [0,0,0] : [0])), sz));
   }
   const mat = new T.ShaderMaterial({
-    uniforms: { time:{value:0}, spread:{value:0}, pixels:{value:1}, garland:{value:garland?1:0} },
+    uniforms: { time:{value:0}, spread:{value:0}, heart:{value:0}, pixels:{value:1}, garland:{value:garland?1:0} },
     vertexShader: ptVert, fragmentShader: ptFrag, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false
   });
   const pts = new T.Points(geo, mat); pts.frustumCulled = false; return pts;
@@ -1466,7 +1497,7 @@ const clearPhotosDB = () => { if (db) db.transaction('photos','readwrite').objec
 const saveMusicDB = blob => { if (db) db.transaction('music','readwrite').objectStore('music').put({ id: 'bgm', data: blob }); };
 const loadMusicDB = () => db ? new Promise(r => { db.transaction('music','readonly').objectStore('music').get('bgm').onsuccess = e => r(e.target.result ? e.target.result.data : null); }) : Promise.resolve(null);
 
-const STATE = { mode: 'TREE', spread: 0, targetSpread: 0, focusIdx: -1, rotY: 0, rotX: 0, hand: { detected: false, x: 0, y: 0 }, cameraVisible: false };
+const STATE = { mode: 'TREE', spread: 0, targetSpread: 0, heart: 0, targetHeart: 0, heartDelay: 0, focusIdx: -1, rotY: 0, rotX: 0, hand: { detected: false, x: 0, y: 0 }, cameraVisible: false };
 let sky, renderer, scene, camera, composer, bloomPass, treeGroup, foliageGroup, treeDissolve, sparklePts, garlandObj, starObj, decorObj, photoGroup;
 let photos = []; // { id, mesh, home, scatter, baseScale }
 const clock = new T.Clock();
@@ -1550,14 +1581,27 @@ async function refreshPhotoGrid() {
 
 /* ============ 5. UI、文案定制与分享 ============ */
 window.setMode = mode => {
+  const prev = STATE.mode;
   STATE.mode = mode;
-  STATE.targetSpread = (mode === 'SCATTER' || mode === 'FOCUS') ? 1 : 0;
+  STATE.targetSpread = (mode === 'SCATTER' || mode === 'FOCUS' || mode === 'HEART') ? 1 : 0;
+  // 🫰 切入粉色爱心时，先花 0.42s 让圣诞树绽开，再丝滑汇聚成 3D 粉色星光爱心！
+  if (mode === 'HEART') {
+    STATE.heartDelay = prev === 'HEART' ? 0 : 0.42;
+    STATE.targetHeart = 1;
+    showToast('💗 绽开汇聚 · 粉色星光爱心');
+  } else {
+    STATE.heartDelay = 0;
+    STATE.targetHeart = 0;
+  }
   if (mode !== 'FOCUS') STATE.focusIdx = -1;
   swipeAcc = 0; idxDownAcc = 0;
+  const hb = document.getElementById('dock-heart');
+  if (hb) hb.classList.toggle('active', mode === 'HEART');
   const pill = document.getElementById('mode-pill-text');
-  if (pill) pill.textContent = mode === 'TREE' ? '圣诞树 · 静待星光' : mode === 'SCATTER' ? '星光绽放 · 挥手翻转' : '相片特写 · 挥手翻页';
+  if (pill) pill.textContent = mode === 'TREE' ? '圣诞树 · 静待星光' : mode === 'SCATTER' ? '星光绽放 · 挥手翻转' : mode === 'HEART' ? '💗 粉色爱心 · 脉动绽放' : '相片特写 · 挥手翻页';
   refreshHint();
 };
+window.toggleHeartMode = () => window.setMode(STATE.mode === 'HEART' ? 'TREE' : 'HEART');
 let grabDeck = [], lastGrabIdx = -1;
 function drawNextUniquePhotoIdx() {
   const n = photos.length;
@@ -1865,7 +1909,7 @@ window.exportGiftHtml = async () => {
 /* ============ 6. 摄像头与全功能手势（含单指下雪 + 比耶放烟花） ============ */
 function refreshHint() {
   const el = document.getElementById('gesture-hint'); if (!el) return;
-  const m = STATE.mode === 'TREE' ? '圣诞树' : STATE.mode === 'SCATTER' ? '绽放星光' : '相片特写';
+  const m = STATE.mode === 'TREE' ? '圣诞树' : STATE.mode === 'SCATTER' ? '绽放星光' : STATE.mode === 'HEART' ? '💗粉色爱心' : '相片特写';
   const now = performance.now();
   const snowRemain = Math.ceil((snowBurstUntil - now) / 1000);
   const snowTag = snowRemain > 0 ? ` · ❄️ 漫天降雪 ${snowRemain}s` : '';
@@ -1989,7 +2033,7 @@ function processGestures(lm, now) {
   const avgTip = (d(lm[8], pc) + d(lm[12], pc) + d(lm[16], pc) + d(lm[20], pc)) / 4 / palm;
   const pinch = d(lm[4], lm[8]) / palm;
 
-  // 5大手势物理互斥判定（握拳 / 竖大拇指 / 比耶 / 捏合 / 张手），全部通过 gHold 防抖，切换动作零误触
+  // 5大手势物理互斥判定（握拳 / 竖大拇指 / 比耶 / 韩式比心 / 捏合 / 张手），全部通过 gHold 防抖，切换动作零误触
   const thumbX = -(lm[4].x - 0.5) * 20, thumbY = -(lm[4].y - 0.5) * 13 + 1.5;
   const isThumbUp = extN === 0
     && d(lm[4], lm[5]) > palm * 0.68
@@ -1997,12 +2041,16 @@ function processGestures(lm, now) {
     && d(lm[4], lm[9]) > palm * 0.62
     && (lm[4].y < lm[5].y - palm * 0.16);
   const isPeace = ext[0] && ext[1] && !ext[2] && !ext[3] && d12 > d16 * 1.22 && d8 > d16 * 1.20;
+  // 🫰 韩式比心：拇指与食指指尖紧靠交叉，且中指/无名指/小指全部握紧（与 🤏 捏合抓照片要求中指/无名指伸出 100% 物理互斥！）
+  const isHeart = !isThumbUp && !ext[1] && !ext[2] && !ext[3] && pinch < 0.44 && d(lm[8], w) > palm * 0.92;
 
   let det = '';
   if (isThumbUp) {
     det = 'SNOW'; latestGestureLabel = '👍 点赞 · 召唤降雪';
   } else if (isPeace) {
     det = 'FIREWORK'; latestGestureLabel = '✌ 比耶 · 花形烟花';
+  } else if (isHeart) {
+    det = 'HEART'; latestGestureLabel = '🫰 比心 · 粉色爱心';
   } else if ((extN === 0 && avgTip < 1.06) || (extN <= 1 && avgTip < 0.88)) {
     det = 'TREE'; latestGestureLabel = '✊ 握拳 · 聚合成树';
   } else if (pinch < 0.36 && (ext[1] || ext[2]) && extN >= 2) {
@@ -2015,7 +2063,7 @@ function processGestures(lm, now) {
 
   if (det) {
     if (det === gCand) gHold++; else { gCand = det; gHold = 1; }
-    const need = det === 'SNOW' ? 4 : det === 'FIREWORK' ? 3 : (det === 'TREE' && STATE.mode === 'SCATTER') ? 6 : det === 'GRAB' ? 3 : 2;
+    const need = det === 'SNOW' ? 4 : det === 'FIREWORK' ? 3 : det === 'HEART' ? 3 : (det === 'TREE' && STATE.mode === 'SCATTER') ? 6 : det === 'GRAB' ? 3 : 2;
     if (gHold >= need) {
       if (det === 'SNOW') {
         if (now - lastSnowBurst > 1500) showToast('❄️ 点赞成功 · 召唤漫天雪花');
@@ -2027,6 +2075,8 @@ function processGestures(lm, now) {
           window.launchFirework();
           lastGestureFw = now;
         }
+      } else if (det === 'HEART' && STATE.mode !== 'HEART') {
+        window.setMode('HEART');
       } else if (det === 'TREE' && STATE.mode !== 'TREE') {
         window.setMode('TREE');
       } else if (det === 'SCATTER' && STATE.mode !== 'SCATTER') {
@@ -2093,12 +2143,19 @@ async function init() {
   const pRng = seededRandom(4618), bRng = seededRandom(28749);
   const tints = ['#f6d186','#6ee7c4','#fff2d5','#a6defb'].map(colorOf);
   const pCount = LITE ? 1500 : 3200;
-  const rows = Array.from({ length: pCount }, () => {
+  const rows = Array.from({ length: pCount }, (_, idx) => {
     const t = Math.pow(pRng(), 1.36) * 0.99, a = pRng() * TAU, r = widthAt(t) * (0.55 + pRng() * 0.49);
     const x = Math.cos(a) * r, y = START_Y + TREE_H * t + (pRng() - 0.5) * 0.43, z = Math.sin(a) * r;
     const p = pRng(), b = pRng(), tint = tints[p < 0.62 ? 0 : p < 0.80 ? 1 : p < 0.92 ? 2 : 3].clone().multiplyScalar(0.14 + b * 0.58);
     const tgt = burstTarget(bRng);
-    return { position: [x,y,z], drift: [tgt.x-x, tgt.y-y, tgt.z-z], color: tint.toArray(), seed: pRng(), size: 0.72 + b*b*(b > 0.978 ? 11.4 : 4.5), kind: b > 0.989 ? 0.62 : 0 };
+    // 3D 饱满粉色爱心参数采样（外轮廓密集 + 内部柔光填充）
+    const ht = (idx / pCount) * TAU + (pRng() - 0.5) * 0.08;
+    const shell = pRng() < 0.68 ? (0.86 + pRng() * 0.16) : Math.pow(pRng(), 0.45);
+    const hx = 16 * Math.pow(Math.sin(ht), 3);
+    const hy = 13 * Math.cos(ht) - 5 * Math.cos(2 * ht) - 2 * Math.cos(3 * ht) - Math.cos(4 * ht);
+    const hz = (pRng() - 0.5) * 2 * (1.2 + 2.8 * (1 - shell * 0.55));
+    const hs = 0.34 * shell;
+    return { position: [x,y,z], drift: [tgt.x-x, tgt.y-y, tgt.z-z], heartPos: [hx*hs, hy*hs + 1.0, hz], color: tint.toArray(), seed: pRng(), size: 0.72 + b*b*(b > 0.978 ? 11.4 : 4.5), kind: b > 0.989 ? 0.62 : 0 };
   });
   sparklePts = makePoints(rows); treeGroup.add(sparklePts);
 
@@ -2197,6 +2254,7 @@ async function init() {
     const k = e.key.toLowerCase();
     if (e.code === 'Space') { e.preventDefault(); window.setMode('TREE'); }
     else if (k === 'z') window.setMode('SCATTER');
+    else if (k === 'c') window.toggleHeartMode();
     else if (k === 'x') window.triggerPhotoGrab();
     else if (k === 'f') window.launchFirework();
     else if (k === 'w') window.toggleBlizzard();
@@ -2243,26 +2301,37 @@ function animate() {
 
   STATE.spread += (STATE.targetSpread - STATE.spread) * Math.min(1, dt * 3.8);
   const sp = STATE.spread;
+  // 先绽开 0.42s 再汇聚成 3D 粉色星光爱心
+  if (STATE.heartDelay > 0) STATE.heartDelay = Math.max(0, STATE.heartDelay - dt);
+  const effHeartTarget = (STATE.targetHeart > 0 && STATE.heartDelay <= 0) ? 1 : 0;
+  STATE.heart += (effHeartTarget - STATE.heart) * Math.min(1, dt * 3.2);
+  const hm = STATE.heart;
   const px = Math.min(devicePixelRatio || 1, 1.5);
 
   if (STATE.hand.detected) {
     STATE.rotY += handRotVel.y * dt;
     STATE.rotX = Math.max(-0.55, Math.min(0.55, STATE.rotX + handRotVel.x * dt));
   } else {
-    STATE.rotY += dt * (STATE.mode === 'TREE' ? 0.14 : 0.08);
+    STATE.rotY += dt * (STATE.mode === 'TREE' ? 0.14 : STATE.mode === 'HEART' ? 0.24 : 0.08);
     STATE.rotX += (0 - STATE.rotX) * Math.min(1, dt * 1.2);
   }
   handRotVel.x *= Math.pow(0.24, dt); handRotVel.y *= Math.pow(0.24, dt);
   treeGroup.rotation.y = STATE.rotY; treeGroup.rotation.x = STATE.rotX;
 
-  // 原版树木解散着色器 + 彩球礼盒绽放
+  // 原版树木解散着色器 + 彩球礼盒绽放（爱心成型时灯串/礼盒/五角星柔和退场突出粉色爱心）
   treeDissolve.value = T.MathUtils.smoothstep(sp, 0.04, 0.61);
   foliageGroup.visible = treeDissolve.value < 0.99;
   foliageGroup.scale.set(1 + 0.2 * treeDissolve.value, 1, 1 + 0.2 * treeDissolve.value);
   decorObj.frame(sp);
+  const showTreeExtras = hm < 0.35;
+  decorObj.baubles.visible = showTreeExtras;
+  decorObj.boxes.visible = showTreeExtras;
+  garlandObj.group.visible = showTreeExtras;
+  starObj.group.visible = hm < 0.6;
   starObj.mesh.rotation.y = Math.sin(et * 0.54) * 0.7;
   [sparklePts, garlandObj.points, starObj.glow].forEach(p => { p.material.uniforms.time.value = et; p.material.uniforms.pixels.value = px; });
   sparklePts.material.uniforms.spread.value = sp;
+  sparklePts.material.uniforms.heart.value = hm;
 
   // 照片相框动画
   for (let i = 0; i < photos.length; i++) {
