@@ -618,7 +618,7 @@
       <p style="line-height:1.85;margin-bottom:0;color:#e6f0f5;">
         <strong>拖动画面</strong>：旋转视角 · <strong>滚轮/双指</strong>：缩放<br>
         <strong>双击屏幕 / F 键</strong>：放烟花 · <strong>W 键</strong>：切换常驻暴雪<br>
-        <strong>空格键</strong>：聚合圣诞树 · <strong>Z 键</strong>：绽放星光 · <strong>X 键</strong>：抓照片
+        <strong>空格键</strong>：聚合圣诞树 · <strong>Z 键</strong>：绽放星光 · <strong>X 键</strong>：抓照片 · <strong>Esc</strong>：关闭弹窗
       </p>
     </div>
     <div class="share-opt">
@@ -1275,8 +1275,9 @@ function addPhotoMesh(dataUrl, id) {
     const home = new T.Vector3(Math.cos(ang) * r, START_Y + TREE_H * lv, Math.sin(ang) * r);
     const scat = new T.Vector3(Math.cos(ang) * (7 + Math.random() * 6), -1 + Math.random() * 8, Math.sin(ang) * (5 + Math.random() * 4));
     g.position.copy(home); g.lookAt(0, home.y, 0); g.rotateY(Math.PI);
+    const homeQuat = g.quaternion.clone();
     photoGroup.add(g);
-    photos.push({ id, mesh: g, home, scatter: scat, baseScale: 0.85 });
+    photos.push({ id, mesh: g, home, scatter: scat, homeQuat, baseScale: 0.85 });
     updatePhotoBadge();
   };
   img.src = dataUrl;
@@ -1313,9 +1314,13 @@ async function refreshPhotoGrid() {
   rows.forEach(p => {
     const d = document.createElement('div'); d.className = 'photo-item';
     const im = document.createElement('img'); im.src = p.data;
-    const x = document.createElement('button'); x.className = 'photo-del'; x.textContent = '×';
-    x.onclick = () => { deletePhotoDB(p.id); const i = photos.findIndex(o => o.id === p.id); if (i >= 0) { photoGroup.remove(photos[i].mesh); photos.splice(i, 1); updatePhotoBadge(); } d.remove(); };
-    d.append(im, x); grid.appendChild(d);
+    d.appendChild(im);
+    if (!document.body.classList.contains('view-only-mode')) {
+      const x = document.createElement('button'); x.className = 'photo-del'; x.textContent = '×';
+      x.onclick = () => { deletePhotoDB(p.id); const i = photos.findIndex(o => o.id === p.id); if (i >= 0) { photoGroup.remove(photos[i].mesh); photos.splice(i, 1); updatePhotoBadge(); } d.remove(); };
+      d.appendChild(x);
+    }
+    grid.appendChild(d);
   });
 }
 
@@ -1324,6 +1329,7 @@ window.setMode = mode => {
   STATE.mode = mode;
   STATE.targetSpread = (mode === 'SCATTER' || mode === 'FOCUS') ? 1 : 0;
   if (mode !== 'FOCUS') STATE.focusIdx = -1;
+  swipeAcc = 0; idxDownAcc = 0;
   const pill = document.getElementById('mode-pill-text');
   if (pill) pill.textContent = mode === 'TREE' ? '圣诞树 · 静待星光' : mode === 'SCATTER' ? '星光绽放 · 挥手翻转' : '相片特写 · 挥手翻页';
   refreshHint();
@@ -1339,14 +1345,16 @@ window.cyclePhoto = dir => {
   window.setMode('FOCUS');
   showToast(dir > 0 ? '👉 下一张照片' : '👈 上一张照片');
 };
-window.toggleDIY = () => { document.getElementById('diy-drawer').classList.toggle('open'); };
-window.openPhotoManager = () => { document.getElementById('photo-modal').classList.add('open'); refreshPhotoGrid(); };
+const isViewOnly = () => document.body.classList.contains('view-only-mode');
+window.toggleDIY = () => { if (isViewOnly()) return; document.getElementById('diy-drawer').classList.toggle('open'); };
+window.openPhotoManager = () => { if (isViewOnly()) return; document.getElementById('photo-modal').classList.add('open'); refreshPhotoGrid(); };
 window.closePhotoManager = () => { document.getElementById('photo-modal').classList.remove('open'); };
 window.clearAllPhotos = () => {
+  if (isViewOnly()) return;
   if (!confirm('确定清空所有照片吗？')) return;
   clearPhotosDB(); photos.forEach(p => photoGroup.remove(p.mesh)); photos = []; updatePhotoBadge(); refreshPhotoGrid();
 };
-window.openShareModal = () => document.getElementById('share-modal').classList.add('open');
+window.openShareModal = () => { if (isViewOnly()) return; document.getElementById('share-modal').classList.add('open'); };
 window.closeShareModal = () => document.getElementById('share-modal').classList.remove('open');
 window.openGuideModal = () => document.getElementById('guide-modal').classList.add('open');
 window.closeGuideModal = () => document.getElementById('guide-modal').classList.remove('open');
@@ -1427,6 +1435,9 @@ window.exportGiftHtml = async () => {
 function refreshHint() {
   const el = document.getElementById('gesture-hint'); if (!el) return;
   const m = STATE.mode === 'TREE' ? '圣诞树' : STATE.mode === 'SCATTER' ? '绽放星光' : '相片特写';
+  const now = performance.now();
+  const snowRemain = Math.ceil((snowBurstUntil - now) / 1000);
+  const snowTag = snowRemain > 0 ? ` · ❄️ 漫天降雪 ${snowRemain}s` : '';
   let t = '';
   if (CAM_STATE === 'requesting') t = ' · 摄像头连接中…';
   else if (CAM_STATE === 'denied') t = ' · 摄像头权限被拒（地址栏允许）';
@@ -1438,7 +1449,7 @@ function refreshHint() {
     else if (STATE.hand.detected) t = ' · ' + (latestGestureLabel || '手势识别中');
     else if (MODEL_STATE === 'ready') t = ' · 手势就绪（✊聚 / 🖐绽 / ☝雪 / ✌烟花）';
   }
-  const s = m + t; if (el.textContent !== s) el.textContent = s;
+  const s = m + snowTag + t; if (el.textContent !== s) el.textContent = s;
 }
 
 async function startCamera() {
@@ -1686,25 +1697,77 @@ async function init() {
   };
   onResize(); addEventListener('resize', onResize);
 
-  // 鼠标拖拽旋转 / 滚轮缩放 / 双击放烟花
-  let drag = null;
-  box.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; });
-  addEventListener('pointermove', e => {
-    if (!drag) return;
-    STATE.rotY += (e.clientX - drag.x) * 0.006;
-    STATE.rotX = Math.max(-0.65, Math.min(0.65, STATE.rotX + (e.clientY - drag.y) * 0.004));
-    drag = { x: e.clientX, y: e.clientY };
+  // 单指/鼠标拖拽旋转 + 双指捏合缩放 + 滚轮缩放 + 双击放烟花
+  const activePtrs = new Map();
+  let lastPinchDist = null;
+  box.addEventListener('pointerdown', e => {
+    activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePtrs.size === 2) {
+      const [a, b] = Array.from(activePtrs.values());
+      lastPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
   });
-  addEventListener('pointerup', () => drag = null);
+  addEventListener('pointermove', e => {
+    if (!activePtrs.has(e.pointerId)) return;
+    const prev = activePtrs.get(e.pointerId);
+    activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePtrs.size === 2) {
+      const [a, b] = Array.from(activePtrs.values());
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinchDist !== null) {
+        camera.position.z = Math.max(13, Math.min(38, camera.position.z - (dist - lastPinchDist) * 0.06));
+      }
+      lastPinchDist = dist;
+    } else if (activePtrs.size === 1) {
+      STATE.rotY += (e.clientX - prev.x) * 0.006;
+      STATE.rotX = Math.max(-0.65, Math.min(0.65, STATE.rotX + (e.clientY - prev.y) * 0.004));
+    }
+  });
+  const endPtr = e => { activePtrs.delete(e.pointerId); if (activePtrs.size < 2) lastPinchDist = null; };
+  addEventListener('pointerup', endPtr);
+  addEventListener('pointercancel', endPtr);
   box.addEventListener('wheel', e => { camera.position.z = Math.max(13, Math.min(38, camera.position.z + e.deltaY * 0.015)); }, { passive: true });
   box.addEventListener('dblclick', e => {
     const wx = ((e.clientX / innerWidth) - 0.5) * 18, wy = (0.5 - (e.clientY / innerHeight)) * 12 + 1.5;
     window.launchFirework(wx, wy, 1.5);
   });
 
+  // 标题支持拖拽移动
+  const titleEl = document.getElementById('title-container');
+  if (titleEl) {
+    let tDrag = null;
+    titleEl.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      const rect = titleEl.getBoundingClientRect();
+      tDrag = { ox: e.clientX - rect.left, oy: e.clientY - rect.top };
+      titleEl.setPointerCapture?.(e.pointerId);
+    });
+    titleEl.addEventListener('pointermove', e => {
+      if (!tDrag) return;
+      e.stopPropagation();
+      titleEl.style.position = 'fixed';
+      titleEl.style.right = 'auto';
+      titleEl.style.left = Math.max(8, Math.min(innerWidth - 120, e.clientX - tDrag.ox)) + 'px';
+      titleEl.style.top = Math.max(8, Math.min(innerHeight - 60, e.clientY - tDrag.oy)) + 'px';
+    });
+    titleEl.addEventListener('pointerup', () => tDrag = null);
+    titleEl.addEventListener('pointercancel', () => tDrag = null);
+  }
+
+  // 点击遮罩关闭弹窗
+  document.querySelectorAll('.modal-mask').forEach(mask => {
+    mask.addEventListener('click', e => { if (e.target === mask) mask.classList.remove('open'); });
+  });
+
   // 快捷键 & 拖拽传图
   addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-mask.open').forEach(m => m.classList.remove('open'));
+      document.getElementById('diy-drawer')?.classList.remove('open');
+      return;
+    }
+    const tag = e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const k = e.key.toLowerCase();
     if (e.code === 'Space') { e.preventDefault(); window.setMode('TREE'); }
     else if (k === 'z') window.setMode('SCATTER');
@@ -1712,18 +1775,23 @@ async function init() {
     else if (k === 'f') window.launchFirework();
     else if (k === 'w') window.toggleBlizzard();
     else if (k === 's') window.captureFrame();
-    else if (k === 'h') window.toggleDIY();
+    else if (k === 'h' && !isViewOnly()) window.toggleDIY();
   });
   document.getElementById('file-input').addEventListener('change', e => { handlePhotoFiles(e.target.files); e.target.value = ''; });
   document.getElementById('folder-input').addEventListener('change', e => { handlePhotoFiles(e.target.files); e.target.value = ''; });
   document.getElementById('music-input').addEventListener('change', e => {
-    const f = e.target.files[0]; if (f) { saveMusicDB(f); bgm.src = URL.createObjectURL(f); bgm.play().then(() => { musicPlaying = true; document.getElementById('play-btn').textContent = '暂停'; }).catch(() => {}); }
+    const f = e.target.files[0]; if (f) { saveMusicDB(f); bgm.src = URL.createObjectURL(f); bgm.play().catch(() => {}); }
   });
+  const volSlider = document.getElementById('slider-volume');
+  bgm.volume = volSlider ? Math.max(0, Math.min(1, volSlider.value / 100)) : 0.5;
+  bgm.addEventListener('play', () => { musicPlaying = true; const b = document.getElementById('play-btn'); if (b) b.textContent = '暂停'; });
+  bgm.addEventListener('pause', () => { musicPlaying = false; const b = document.getElementById('play-btn'); if (b) b.textContent = '播放'; });
+  bgm.addEventListener('ended', () => { musicPlaying = false; const b = document.getElementById('play-btn'); if (b) b.textContent = '播放'; });
   const ov = document.getElementById('drop-overlay'); let dd = 0;
-  addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dd++; ov.classList.add('active'); } });
-  addEventListener('dragover', e => { if (dd > 0) e.preventDefault(); });
+  addEventListener('dragenter', e => { if (!isViewOnly() && e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dd++; ov.classList.add('active'); } });
+  addEventListener('dragover', e => { if (!isViewOnly() && dd > 0) e.preventDefault(); });
   addEventListener('dragleave', () => { dd = Math.max(0, dd - 1); if (!dd) ov.classList.remove('active'); });
-  addEventListener('drop', e => { if (e.dataTransfer?.files?.length) { e.preventDefault(); dd = 0; ov.classList.remove('active'); handlePhotoFiles(e.dataTransfer.files); } });
+  addEventListener('drop', e => { if (!isViewOnly() && e.dataTransfer?.files?.length) { e.preventDefault(); dd = 0; ov.classList.remove('active'); handlePhotoFiles(e.dataTransfer.files); } });
 
   startCountdown();
   loadTextConfig();
@@ -1735,7 +1803,9 @@ async function init() {
 
   window.__APP_READY = true;
   const loader = document.getElementById('loader'); if (loader) { loader.style.opacity = '0'; setTimeout(() => loader.remove(), 500); }
-  drawRadar(); initMediaPipe(); animate();
+  drawRadar();
+  if (window.__LICENSE_OK) initMediaPipe();
+  animate();
 }
 
 const _dir = new T.Vector3(), _off = new T.Vector3(), _inv = new T.Matrix4(), _sc = new T.Vector3();
@@ -1779,10 +1849,19 @@ function animate() {
     const ts = isFocus ? 1.85 : (STATE.mode === 'SCATTER' ? 1.15 : ph.baseScale);
     _sc.setScalar(ts); ph.mesh.scale.lerp(_sc, Math.min(1, dt * 6));
     if (isFocus) ph.mesh.lookAt(camera.position);
+    else if (ph.homeQuat) ph.mesh.quaternion.slerp(ph.homeQuat, Math.min(1, dt * 4.5));
   }
 
   // 环境飘雪 / 暴雪（支持食指下滑触发 6 秒漫天降雪）
-  const spMul = (blizzardMode || performance.now() < snowBurstUntil) ? 3.4 : 1.0;
+  const nowMs = performance.now();
+  const spMul = (blizzardMode || nowMs < snowBurstUntil) ? 3.4 : 1.0;
+  if (nowMs < snowBurstUntil && Math.floor(nowMs / 500) !== window.__lastSnowHintTick) {
+    window.__lastSnowHintTick = Math.floor(nowMs / 500);
+    refreshHint();
+  } else if (nowMs >= snowBurstUntil && window.__lastSnowHintTick) {
+    window.__lastSnowHintTick = 0;
+    refreshHint();
+  }
   for (let i = 0; i < SNOW_COUNT; i++) {
     snowPos[i*3] += (snowVel[i*3] * spMul + Math.sin(et * 0.6 + i) * 0.18) * dt;
     snowPos[i*3+1] -= snowVel[i*3+1] * spMul * dt;
